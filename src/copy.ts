@@ -154,35 +154,122 @@ export function localFacts(raw: string, lang: Lang): Facts {
     /bil elektrik|electricity|bil air|water bill|tenaga nasional|\bTNB\b/i,
   ];
   const kind = matchers.findIndex((r) => r.test(raw));
+  // Only extract explicitly labelled fields. Generic totals and balances may
+  // be credits, receipts or historical values rather than amounts owed.
   const due =
-    /due date|payment due|pay by|no later than|deadline|before |\bby\b|expiry|expires|tarikh (akhir|tamat|luput)|sebelum|selewat.lewatnya|bayar pada/i;
+    /\b(?:due date|payment due|pay by|no later than|deadline|expiry|expires|(?:pay|renew|review|submit|respond|reply).{0,45}\b(?:by|before)|tarikh (?:akhir|tamat|luput)|selewat.lewatnya|bayar (?:pada|sebelum))\b/i;
   const owed =
-    /amount due|balance due|total (?:amount|due|payable)|baki|jumlah|amaun|tunggakan|please pay|outstanding|perlu dibayar/i;
+    /\b(?:amount due|balance due|outstanding(?: amount| balance)?|total (?:amount due|due|payable)|please pay|amount payable|(?:baki|jumlah|amaun)(?: [a-z]+){0,5} (?:perlu|mesti) dibayar|jumlah bayaran (?:tertunggak|perlu dibayar)|tunggakan)\b/i;
+  const money =
+    /\b(?:RM|MYR)[ \t]*[+-]?[ \t]*\d[\d.,]*(?:[ \t]+\d[\d.,]*)*(?:[a-zA-Z0-9_]+)?(?:[/–—-][^\s]*)?/gi;
   const date =
-    /\b(?:\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\d{4}-\d{2}-\d{2}|\d{1,2}\s+(?:jan|feb|mar|mac|apr|may|mei|jun|jul|aug|ogo|sep|oct|okt|nov|dec|dis)[a-z]*\s+\d{4})\b/gi;
-  const money = /\b(?:RM|MYR)\s?\d[\d,]*(?:\.\d{2})?\b/gi;
-  const find = (label: RegExp, re: RegExp) => {
-    const list = [
-      ...new Set(
-        lines.filter((l) => label.test(l)).flatMap((l) => l.match(re) || []),
-      ),
-    ];
-    return list.length === 1 ? list[0] : "";
+    /\b(?:\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}(?:[/.-]\d+)*|\d{1,2}\s+[a-z]+\s+\d{2,4})\b/gi;
+  const monthNames = [
+    ["jan", "january", "januari"],
+    ["feb", "february", "februari"],
+    ["mar", "march", "mac"],
+    ["apr", "april"],
+    ["may", "mei"],
+    ["jun", "june"],
+    ["jul", "july", "julai"],
+    ["aug", "august", "ogo", "ogos"],
+    ["sep", "sept", "september"],
+    ["oct", "october", "okt", "oktober"],
+    ["nov", "november"],
+    ["dec", "december", "dis", "disember"],
+  ];
+  function validMoney(token: string) {
+    // A single trailing sentence period is punctuation, but never accept
+    // a prefix of a malformed currency token (e.g. RM350.5 or RM1,23.00).
+    const whole = token.replace(/\.$/, "");
+    return /^(?:RM|MYR)[ \t]*(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{2})?$/i.test(
+      whole,
+    )
+      ? whole
+      : "";
+  }
+  function validDate(token: string) {
+    let day: number, month: number, year: number;
+    const numeric = /^(\d{1,4})([/.-])(\d{1,2})\2(\d{1,4})$/.exec(token);
+    if (numeric) {
+      const [, first, , second, third] = numeric;
+      if (first.length === 4 && third.length <= 2) {
+        [year, month, day] = [Number(first), Number(second), Number(third)];
+      } else if (first.length <= 2 && third.length === 4) {
+        [day, month, year] = [Number(first), Number(second), Number(third)];
+        // Without an explicit date format, a date such as 03/04/2027
+        // could mean two different days. Keep it in the source only.
+        if (day <= 12 && month <= 12 && day !== month) return "";
+      } else return "";
+    } else {
+      const named = /^(\d{1,2})\s+([a-z]+)\s+(\d{4})$/i.exec(token);
+      if (!named) return "";
+      day = Number(named[1]);
+      month =
+        monthNames.findIndex((names) =>
+          names.includes(named[2].toLowerCase()),
+        ) + 1;
+      year = Number(named[3]);
+    }
+    if (year < 1000 || year > 9999 || month < 1 || month > 12 || day < 1)
+      return "";
+    const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+    const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    return day <= days[month - 1] ? token : "";
+  }
+  const find = (
+    label: RegExp,
+    re: RegExp,
+    validate: (token: string) => string,
+  ) => {
+    const sources = lines.filter((line) => label.test(line));
+    const tokens = sources.flatMap((line) => line.match(re) || []);
+    const values = tokens.map(validate);
+    const distinct = [...new Set(values)];
+    const value =
+      tokens.length && values.every(Boolean) && distinct.length === 1
+        ? distinct[0]
+        : "";
+    return { value, sources };
   };
-  const amount = find(owed, money),
-    deadline = find(due, date);
-  const risk = lines.find((l) =>
+  const amountResult = find(owed, money, validMoney);
+  const deadlineResult = find(due, date, validDate);
+
+  // Counterevidence may be on a different line from a labelled amount.
+  // A conservative v1 treats refund, settled and payment-hold language as
+  // blocking both payment fields, rather than guessing which clause wins.
+  const paymentStops = [
+    // English: negative/settled balance, explicit payment hold, refund.
+    /\b(?:no (?:amount|balance|payment) (?:is )?(?:due|required|outstanding|needed)|no outstanding (?:amount|balance)|nothing (?:is )?due|paid in full|already paid|has been paid|settled in full|already settled)\b/i,
+    /\b(?:(?:do not|must not|don't|never) (?:make |send |submit |proceed with )?(?:any |a |the )?(?:payment|pay)|(?:amount|balance|payment) (?:is |has been )?(?:disputed|on hold|held|suspended|waived|cancelled|canceled))\b/i,
+    /\b(?:refund(?:ed|s)?|credit balance)\b/i,
+    // Malay: refund/overpayment, negative/settled balance, hold/dispute.
+    /\b(?:bayaran balik|pemulangan wang|lebihan bayaran)\b/i,
+    /\b(?:(?:tiada|tidak ada) (?:baki|bayaran|jumlah) (?:perlu dibayar|tertunggak|diperlukan)|tiada (?:tunggakan|baki tertunggak)|tidak perlu (?:membuat )?bayar(?:an)?|(?:telah|sudah) (?:dibayar|bayar)|bayaran penuh diterima)\b/i,
+    /\b(?:jangan (?:buat |membuat |teruskan )?bayar(?:an)?|bayaran (?:ditangguh(?:kan)?|digantung|dipertikaikan|dibatalkan)|(?:amaun|jumlah|baki) (?:dipertikaikan|dibatalkan))\b/i,
+  ];
+  const paymentCounterevidence = lines.filter((line) =>
+    paymentStops.some((stop) => stop.test(line)),
+  );
+  const paymentBlocked = paymentCounterevidence.length > 0;
+  const amount = paymentBlocked ? "" : amountResult.value;
+  const deadline = paymentBlocked ? "" : deadlineResult.value;
+  const risk = lines.find((line) =>
     /\b(?:otp|tac|pin|password|kata laluan)\b|bit\.ly|tinyurl|personal account|akaun peribadi/i.test(
-      l,
+      line,
     ),
   );
-  const evidence = lines.filter(
-    (l) =>
-      l === risk ||
-      l.includes(amount || "\u0000") ||
-      l.includes(deadline || "\u0000") ||
-      /sila|please|hendaklah|must |required/i.test(l),
-  );
+  // Preserve decisive source lines first, even when the extracted value
+  // is unknown. Do not allow routine requests to displace counterevidence.
+  const evidence = [
+    ...(risk ? [risk] : []),
+    ...paymentCounterevidence,
+    ...amountResult.sources,
+    ...deadlineResult.sources,
+    ...lines.filter((line) =>
+      /sila|please|hendaklah|must |required/i.test(line),
+    ),
+  ];
   const topic = [
     t("income tax", "cukai pendapatan", "所得税", "入息稅"),
     t(
@@ -257,7 +344,23 @@ export function localFacts(raw: string, lang: Lang): Facts {
         "請直接打開 MyTax 核對稅務紀錄。",
       );
   }
-  if (risk) action = safety(t);
+  const paymentWarning = paymentBlocked
+    ? t(
+        "The letter contains refund, settled-balance or payment-hold wording. The amount and date are not clear. Verify with the organisation directly before acting.",
+        "Surat mengandungi maklumat bayaran balik, baki yang telah dijelaskan atau penangguhan bayaran. Amaun dan tarikh tidak jelas. Sahkan terus dengan organisasi sebelum bertindak.",
+        "信中提到退款、已结清款项或暂停付款。金额与日期不明确。行动前请直接向有关机构核实。",
+        "封信提到退款、已清繳款項或者暫停付款。金額同日期唔清楚。行動之前請直接同有關機構核實。",
+      )
+    : "";
+  const securityWarning = risk
+    ? t(
+        "Check this line carefully. Never share passwords or security codes.",
+        "Semak baris ini. Jangan kongsi kata laluan atau kod keselamatan.",
+        "请注意这行内容。切勿透露密码或验证码。",
+        "小心呢行字。唔好透露密碼或驗證碼。",
+      )
+    : "";
+  if (risk || paymentBlocked) action = safety(t);
   return {
     title:
       categories(t)[kind]?.name ||
@@ -266,15 +369,8 @@ export function localFacts(raw: string, lang: Lang): Facts {
     amount,
     deadline,
     action,
-    evidence: [...new Set([...(risk ? [risk] : []), ...evidence])].slice(0, 6),
-    warning: risk
-      ? t(
-          "Check this line carefully. Never share passwords or security codes.",
-          "Semak baris ini. Jangan kongsi kata laluan atau kod keselamatan.",
-          "请注意这行内容。切勿透露密码或验证码。",
-          "小心呢行字。唔好透露密碼或驗證碼。",
-        )
-      : "",
+    evidence: [...new Set(evidence)].slice(0, 6),
+    warning: [paymentWarning, securityWarning].filter(Boolean).join(" "),
   };
 }
 export function quickQuestions(t: Say) {

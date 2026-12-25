@@ -1,6 +1,7 @@
 import { action, type ActionCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { ConvexError, v } from "convex/values";
+import { assertCloudReadingEnabled } from "./readingPolicy";
 
 const language = v.union(
   v.literal("en"),
@@ -37,6 +38,7 @@ async function gemini(
   photo?: ArrayBuffer,
   structured = false,
 ) {
+  assertCloudReadingEnabled();
   const key = process.env.GEMINI_API_KEY;
   if (!key) fail();
   await budget(ctx, "read");

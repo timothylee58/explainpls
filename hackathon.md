@@ -11,9 +11,9 @@
 - **Partner stack:** convex, assemblyai, hedra
 - **Convex features:** schema, tables, indexes, queries, internal mutations, actions
 - **Auth:** none
-- **AI models:** gemini-3.8-flash, universal-3-pro, universal-2 (optional, unverified)
+- **AI models:** universal-3-pro, universal-2 (optional, unverified); Gemini disabled pending independent evidence verification
 - **Started:** 2026-12-24T08:38:51Z
-- **Last updated:** 2026-12-24T08:52:40Z
+- **Last updated:** 2026-12-25T13:07:11Z
 
 ## Partner evidence
 
@@ -29,4 +29,11 @@ Built a guest reader for letter photos and pasted text, with four fictional samp
 Added English, Bahasa Melayu, Mandarin and beta Cantonese interfaces. Local text recognition reads English and Malay (`src/App.tsx`, `src/client.ts`, `src/copy.ts`).
 Connected optional online analysis, transcription and narration to Convex actions. Live provider calls remain unverified.
 All eight browser tests passed against the local production build, including a synthetic letter and simulated camera and voice input (`tests/letters.spec.ts`).
-The start time comes from the earliest app asset because there are no commits yet.
+The original start time comes from the earliest app asset; the first Git commit was created on December 24 (89ddd990).
+
+
+### 2026-12-25 - P0 review branch
+
+Hardened the on-device parser against paid-in-full notices, Malay refunds, payment holds, malformed or conflicting amounts and impossible or ambiguous dates. Preserved decisive source lines above routine excerpts and kept unsupported values unknown. Added original-source and follow-up regression cases (`src/copy.ts`, `unit/guardrails.test.mjs`, `tests/letters.spec.ts`).
+Disabled Gemini photo reading and follow-up actions at the Convex backend until independently extracted text can verify the model's evidence. A direct registered-handler test with a fake configured key confirms the capability is off and both actions fail before budget mutations or provider requests (`convex/readingPolicy.ts`, `convex/letters.ts`, `convex/providers.ts`, `tests/cloud-policy.spec.mjs`).
+Verified lint, TypeScript checks, production build, 33 synthetic unit tests and 10 Playwright tests (9 browser flows and 1 direct Convex handler test) using a locally installed headless Chromium. These tests use synthetic letters, a synthetic image, simulated browser speech and no paid provider calls. AssemblyAI and Hedra live paths, public deployment and submission remain unverified.

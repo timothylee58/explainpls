@@ -16,7 +16,8 @@
     "deploy": "npx @convex-dev/static-hosting deploy",
     "predev": "node scripts-ocr.mjs",
     "prebuild": "node scripts-ocr.mjs",
-    "test": "playwright test"
+    "test": "playwright test",
+    "test:unit": "node --experimental-strip-types --test unit/*.test.mjs"
   },
   "dependencies": {
     "@convex-dev/static-hosting": "^0.2.2",

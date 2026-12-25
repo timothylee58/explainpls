@@ -198,3 +198,29 @@ test("language changes and original Malay evidence survive a sample translation"
     await expect(page.locator(".message p").last()).toHaveText("RM350.00");
   }
 });
+
+test("payment-hold evidence overrides a quoted payment amount", async ({
+  page,
+}) => {
+  const hold = "This amount is disputed. Do not make payment while we review.";
+  await page.getByText("Paste letter text").click();
+  await page
+    .getByRole("textbox")
+    .fill(
+      "Bank\nPayment due: 15 January 2027\n" + hold + "\nAmount due: RM350.00",
+    );
+  await page.getByText("Read on this device").click();
+  await expect(page.locator(".facts")).toContainText(
+    "Not clear from this letter",
+  );
+  await expect(page.locator(".facts")).not.toContainText("RM350.00");
+  await expect(page.locator(".facts")).not.toContainText("15 January 2027");
+  await expect(page.locator(".error")).toContainText("payment-hold");
+  await page.getByText("Show me where").click();
+  await expect(page.locator("blockquote").first()).toHaveText(hold);
+  await page.getByRole("textbox").fill("How much is due?");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.locator(".message p")).toHaveText(
+    "Not clear from this letter",
+  );
+});

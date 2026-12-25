@@ -633,9 +633,9 @@ export default function App() {
               </p>
               <p>
                 {t(
-                  "Optional online tools send photos or questions to Gemini, speech to AssemblyAI or your browser’s voice service, and narration text to Hedra. Hide personal details before use.",
-                  "Alat dalam talian boleh menghantar gambar atau soalan kepada Gemini, suara kepada AssemblyAI atau pelayar, dan teks kepada Hedra. Tutup butiran peribadi dahulu.",
-                  "在线功能会将照片或问题发给 Gemini、语音发给 AssemblyAI 或浏览器语音服务、朗读内容发给 Hedra。请先遮盖个人资料。",
+                  "Cloud photo reading is paused. Optional voice tools send speech to AssemblyAI or your browser’s voice service, and narration text to Hedra. Hide personal details before use.",
+                  "Bacaan gambar dalam talian dijeda. Alat suara pilihan menghantar suara kepada AssemblyAI atau pelayar, dan teks narasi kepada Hedra. Tutup butiran peribadi dahulu.",
+                  "在线照片阅读功能暂时停用。可选语音工具会将语音发给 AssemblyAI 或浏览器语音服务，将朗读内容发给 Hedra。请先遮盖个人资料。",
                   "網上功能會將相片或問題傳畀 Gemini、語音傳畀 AssemblyAI 或瀏覽器語音服務、旁白文字傳畀 Hedra。請先遮住私人資料。",
                 )}
               </p>

@@ -1,10 +1,11 @@
 import { query, internalMutation } from "./_generated/server";
 import { v } from "convex/values";
+import { cloudReadingEnabled } from "./readingPolicy";
 
 export const capabilities = query({
   args: {},
   handler: () => ({
-    ai: Boolean(process.env.GEMINI_API_KEY),
+    ai: cloudReadingEnabled() && Boolean(process.env.GEMINI_API_KEY),
     mic: Boolean(process.env.ASSEMBLYAI_API_KEY),
     speech: Boolean(process.env.HEDRA_API_KEY && process.env.HEDRA_VOICE_ID),
     video: Boolean(
