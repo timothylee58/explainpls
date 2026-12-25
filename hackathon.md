@@ -13,7 +13,7 @@
 - **Auth:** none
 - **AI models:** universal-3-pro, universal-2 (optional, unverified); Gemini disabled pending independent evidence verification
 - **Started:** 2026-12-24T08:38:51Z
-- **Last updated:** 2026-12-25T13:07:11Z
+- **Last updated:** 2026-12-25T13:58:40Z
 
 ## Partner evidence
 
@@ -37,3 +37,9 @@ The original start time comes from the earliest app asset; the first Git commit 
 Hardened the on-device parser against paid-in-full notices, Malay refunds, payment holds, malformed or conflicting amounts and impossible or ambiguous dates. Preserved decisive source lines above routine excerpts and kept unsupported values unknown. Added original-source and follow-up regression cases (`src/copy.ts`, `unit/guardrails.test.mjs`, `tests/letters.spec.ts`).
 Disabled Gemini photo reading and follow-up actions at the Convex backend until independently extracted text can verify the model's evidence. A direct registered-handler test with a fake configured key confirms the capability is off and both actions fail before budget mutations or provider requests (`convex/readingPolicy.ts`, `convex/letters.ts`, `convex/providers.ts`, `tests/cloud-policy.spec.mjs`).
 Verified lint, TypeScript checks, production build, 33 synthetic unit tests and 10 Playwright tests (9 browser flows and 1 direct Convex handler test) using a locally installed headless Chromium. These tests use synthetic letters, a synthetic image, simulated browser speech and no paid provider calls. AssemblyAI and Hedra live paths, public deployment and submission remain unverified.
+
+
+### 2026-12-25 - P0 review follow-up
+
+Reproduced and corrected four review findings. Valid no-break and narrow-no-break grouped currency is retained in full; malformed or mixed grouping remains unknown rather than displaying a numeric prefix. Smart apostrophes, irregular spaces and plural payment holds are detected while preserving the verbatim original evidence. The Cantonese privacy dialogue now matches the disabled cloud reader.
+Added 10 full-parser unit regressions and two browser regressions. Lint, TypeScript, production build, 43 unit tests and 12 Playwright tests passed, including a rerun against the built production preview (11 Chromium browser flows and one direct mocked cloud handler check). No paid provider call, deployment or submission.

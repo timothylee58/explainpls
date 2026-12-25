@@ -161,7 +161,7 @@ export function localFacts(raw: string, lang: Lang): Facts {
   const owed =
     /\b(?:amount due|balance due|outstanding(?: amount| balance)?|total (?:amount due|due|payable)|please pay|amount payable|(?:baki|jumlah|amaun)(?: [a-z]+){0,5} (?:perlu|mesti) dibayar|jumlah bayaran (?:tertunggak|perlu dibayar)|tunggakan)\b/i;
   const money =
-    /\b(?:RM|MYR)[ \t]*[+-]?[ \t]*\d[\d.,]*(?:[ \t]+\d[\d.,]*)*(?:[a-zA-Z0-9_]+)?(?:[/–—-][^\s]*)?/gi;
+    /\b(?:RM|MYR)[\t\p{Zs}]*[+-]?[\t\p{Zs}]*\d[\d.,]*(?:[\t\p{Zs}]+\d[\d.,]*)*(?:[a-zA-Z0-9_]+)?(?:[/–—-][^\s]*)?/giu;
   const date =
     /\b(?:\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}(?:[/.-]\d+)*|\d{1,2}\s+[a-z]+\s+\d{2,4})\b/gi;
   const monthNames = [
@@ -181,8 +181,10 @@ export function localFacts(raw: string, lang: Lang): Facts {
   function validMoney(token: string) {
     // A single trailing sentence period is punctuation, but never accept
     // a prefix of a malformed currency token (e.g. RM350.5 or RM1,23.00).
+    // Valid comma, NBSP, or narrow-NBSP grouping is retained verbatim.
+    // Reject mixed/invalid grouping instead of silently shortening a value.
     const whole = token.replace(/\.$/, "");
-    return /^(?:RM|MYR)[ \t]*(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{2})?$/i.test(
+    return /^(?:RM|MYR)[\t\p{Zs}]*(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,3}(?:\u00a0\d{3})+|\d{1,3}(?:\u202f\d{3})+)(?:\.\d{2})?$/iu.test(
       whole,
     )
       ? whole
@@ -241,16 +243,19 @@ export function localFacts(raw: string, lang: Lang): Facts {
   const paymentStops = [
     // English: negative/settled balance, explicit payment hold, refund.
     /\b(?:no (?:amount|balance|payment) (?:is )?(?:due|required|outstanding|needed)|no outstanding (?:amount|balance)|nothing (?:is )?due|paid in full|already paid|has been paid|settled in full|already settled)\b/i,
-    /\b(?:(?:do not|must not|don't|never) (?:make |send |submit |proceed with )?(?:any |a |the )?(?:payment|pay)|(?:amount|balance|payment) (?:is |has been )?(?:disputed|on hold|held|suspended|waived|cancelled|canceled))\b/i,
+    /\b(?:(?:do not|must not|don't|never) (?:make |send |submit |proceed with )?(?:any |a |the )?(?:payments?|pay)|(?:amount|balance|payments?) (?:is |are |has been |have been )?(?:disputed|on hold|held|suspended|waived|cancelled|canceled))\b/i,
     /\b(?:refund(?:ed|s)?|credit balance)\b/i,
     // Malay: refund/overpayment, negative/settled balance, hold/dispute.
     /\b(?:bayaran balik|pemulangan wang|lebihan bayaran)\b/i,
     /\b(?:(?:tiada|tidak ada) (?:baki|bayaran|jumlah) (?:perlu dibayar|tertunggak|diperlukan)|tiada (?:tunggakan|baki tertunggak)|tidak perlu (?:membuat )?bayar(?:an)?|(?:telah|sudah) (?:dibayar|bayar)|bayaran penuh diterima)\b/i,
     /\b(?:jangan (?:buat |membuat |teruskan )?bayar(?:an)?|bayaran (?:ditangguh(?:kan)?|digantung|dipertikaikan|dibatalkan)|(?:amaun|jumlah|baki) (?:dipertikaikan|dibatalkan))\b/i,
   ];
-  const paymentCounterevidence = lines.filter((line) =>
-    paymentStops.some((stop) => stop.test(line)),
-  );
+  const paymentCounterevidence = lines.filter((line) => {
+    // OCR and mobile keyboards often use smart apostrophes and irregular
+    // spaces. Normalize only for detection, never the displayed evidence.
+    const matching = line.replace(/[’‘ʼ]/g, "'").replace(/[\t\p{Zs}]+/gu, " ");
+    return paymentStops.some((stop) => stop.test(matching));
+  });
   const paymentBlocked = paymentCounterevidence.length > 0;
   const amount = paymentBlocked ? "" : amountResult.value;
   const deadline = paymentBlocked ? "" : deadlineResult.value;
