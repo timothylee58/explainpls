@@ -11,14 +11,14 @@
 - **Partner stack:** convex, assemblyai, hedra
 - **Convex features:** schema, tables, indexes, queries, internal mutations, actions
 - **Auth:** none
-- **AI models:** universal-3-pro, universal-2 (optional, unverified); Gemini disabled pending independent evidence verification
+- **AI models:** assemblyai-stt-3-7, universal-2 (optional, live calls unverified); Gemini disabled pending independent evidence verification
 - **Started:** 2026-12-24T08:38:51Z
-- **Last updated:** 2026-12-25T13:07:11Z
+- **Last updated:** 2026-12-25T13:14:33Z
 
 ## Partner evidence
 
-- **Convex:** Local backend reports available services and limits paid requests. Static hosting is configured for the Vite frontend (`convex/letters.ts`, `convex/schema.ts`, `convex/convex.config.ts`, `package.json`).
-- **AssemblyAI:** Optional recording transcription for voice questions, currently off (`convex/providers.ts`, `src/Result.tsx`).
+- **Convex:** Backend reports available services and enforces UTC minute, hour and day quotas with an internal mutation. Static hosting is configured for the Vite frontend (`convex/letters.ts`, `convex/schema.ts`, `convex/convex.config.ts`, `package.json`).
+- **AssemblyAI:** Optional recording transcription for voice questions, real provider calls not verified (`convex/providers.ts`, `src/Result.tsx`).
 - **Hedra:** Optional speech and avatar generation from summaries, currently off (`convex/providers.ts`, `src/Result.tsx`).
 
 ## Log
@@ -37,3 +37,9 @@ The original start time comes from the earliest app asset; the first Git commit 
 Hardened the on-device parser against paid-in-full notices, Malay refunds, payment holds, malformed or conflicting amounts and impossible or ambiguous dates. Preserved decisive source lines above routine excerpts and kept unsupported values unknown. Added original-source and follow-up regression cases (`src/copy.ts`, `unit/guardrails.test.mjs`, `tests/letters.spec.ts`).
 Disabled Gemini photo reading and follow-up actions at the Convex backend until independently extracted text can verify the model's evidence. A direct registered-handler test with a fake configured key confirms the capability is off and both actions fail before budget mutations or provider requests (`convex/readingPolicy.ts`, `convex/letters.ts`, `convex/providers.ts`, `tests/cloud-policy.spec.mjs`).
 Verified lint, TypeScript checks, production build, 33 synthetic unit tests and 10 Playwright tests (9 browser flows and 1 direct Convex handler test) using a locally installed headless Chromium. These tests use synthetic letters, a synthetic image, simulated browser speech and no paid provider calls. AssemblyAI and Hedra live paths, public deployment and submission remain unverified.
+
+### 2026-12-25 - P1 review branch
+
+Updated the AssemblyAI request to STT-3.7 and Universal-2 fallback with explicit EN/MS/ZH routing. Cantonese remains beta browser speech, not a proven AssemblyAI language. Browser recordings are normalized to 16 kHz mono PCM WAV; the backend verifies the full container and rejects recordings beyond 25 seconds before consuming budget or contacting the provider. Added non-content completion metadata to help verify the actual provider action without logging the transcript or key.
+Added separate shared UTC minute/hour/day caps, including 2/12/30 AssemblyAI requests and lower quotas for optional narration/video. Anonymous callers can still exhaust the shared budget; provider spending settings and live partner access must be independently checked before release.
+Verified lint, TypeScript, production build, 49 unit tests and 15 Playwright tests (11 Chromium browser flows, 4 direct mocked Convex handler tests). Real fake-microphone media was normalized and validated; EN/MS API contracts, invalid audio and quota rejection were tested against mocks, never a real paid provider. Documented the live synthetic smoke test in README. No deployment, publication or submission.

@@ -1,6 +1,7 @@
 import { query, internalMutation } from "./_generated/server";
 import { v } from "convex/values";
 import { cloudReadingEnabled } from "./readingPolicy";
+import { advanceBudget } from "./budgetPolicy";
 
 export const capabilities = query({
   args: {},
@@ -19,18 +20,22 @@ export const capabilities = query({
 
 export const consume = internalMutation({
   args: {
-    kind: v.union(v.literal("video"), v.literal("speech"), v.literal("read")),
+    kind: v.union(
+      v.literal("video"),
+      v.literal("speech"),
+      v.literal("read"),
+      v.literal("transcript"),
+    ),
   },
   handler: async (ctx, { kind }) => {
-    const hour = Math.floor(Date.now() / 3600000);
     const row = await ctx.db
       .query("budgets")
       .withIndex("by_kind", (q) => q.eq("kind", kind))
       .unique();
-    const count = row?.hour === hour ? row.count + 1 : 1;
-    if (count > (kind === "video" ? 6 : 60)) return false;
-    if (row) await ctx.db.patch(row._id, { hour, count });
-    else await ctx.db.insert("budgets", { hour, count, kind });
+    const next = advanceBudget(kind, row, Date.now());
+    if (!next) return false;
+    if (row) await ctx.db.patch(row._id, next);
+    else await ctx.db.insert("budgets", { ...next, kind });
     return true;
   },
 });
