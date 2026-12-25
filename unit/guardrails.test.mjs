@@ -160,3 +160,58 @@ test("cloud letter reading fails closed", () => {
     /Cloud letter reading is disabled/,
   );
 });
+
+for (const separator of ["\u00a0", "\u202f"]) {
+  test(
+    "keeps correctly grouped no-break currency complete: U+" +
+      separator.charCodeAt(0).toString(16),
+    () => {
+      const amount = "RM1" + separator + "234.56";
+      const line = "Amount due: " + amount;
+      const facts = parse(line);
+      assert.equal(facts.amount, amount);
+      assert.equal(localAnswer("How much is due?", facts, en), amount);
+      assert.ok(facts.evidence.includes(line));
+    },
+  );
+  test(
+    "never truncates malformed no-break group: U+" +
+      separator.charCodeAt(0).toString(16),
+    () => {
+      const line = "Amount due: RM1" + separator + "23.56";
+      const facts = parse(line);
+      assert.equal(facts.amount, "");
+      assert.ok(facts.evidence.includes(line));
+    },
+  );
+}
+test("mixed currency grouping is uncertain, never a numeric prefix", () => {
+  const line = "Amount due: RM1\u00a0234\u202f567.89";
+  const facts = parse(line);
+  assert.equal(facts.amount, "");
+  assert.ok(facts.evidence.includes(line));
+});
+for (const hold of [
+  "Don’t make payment while we review.",
+  "Do not make payments while we review.",
+  "Don’t make any payments while we review.",
+  "Payments are on hold.",
+  "Don’t\u00a0make  payment while we review.",
+]) {
+  test(
+    "detects typographic or plural hold without altering source: " + hold,
+    () => {
+      const facts = parse(
+        "Payment due: 15 January 2027\n" + hold + "\nAmount due: RM350.00",
+      );
+      assert.equal(facts.amount, "");
+      assert.equal(facts.deadline, "");
+      assert.equal(facts.evidence[0], hold);
+      assert.match(facts.warning, /payment-hold/);
+      assert.equal(
+        localAnswer("How much is due?", facts, en),
+        "Not clear from this letter",
+      );
+    },
+  );
+}

@@ -224,3 +224,46 @@ test("payment-hold evidence overrides a quoted payment amount", async ({
     "Not clear from this letter",
   );
 });
+
+test("Cantonese privacy disclosure matches the disabled cloud reader", async ({
+  page,
+}) => {
+  await page.locator(".language").click();
+  await page.locator(".popup .choice").nth(3).click();
+  await page.getByRole("button", { name: "私隱", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("網上相片閱讀功能暫停");
+  await expect(dialog).toContainText("AssemblyAI");
+  await expect(dialog).not.toContainText("Gemini");
+});
+
+test("no-break currency is displayed in full; a curly plural hold withholds it", async ({
+  page,
+}) => {
+  const amount = "RM1\u202f234.56";
+  await page.getByText("Paste letter text").click();
+  await page
+    .getByRole("textbox")
+    .fill("Amount due: " + amount + "\nDue date: 15 January 2027");
+  await page.getByText("Read on this device").click();
+  // Text locators normalize whitespace; check the exact underlying value.
+  await expect(page.locator(".facts strong").first()).toHaveJSProperty(
+    "textContent",
+    amount,
+  );
+  await page.getByText("Back to home", { exact: true }).click();
+  const hold = "Don’t make payments while we review.";
+  await page.getByText("Paste letter text").click();
+  await page
+    .getByRole("textbox")
+    .fill(
+      "Amount due: " + amount + "\n" + hold + "\nDue date: 15 January 2027",
+    );
+  await page.getByText("Read on this device").click();
+  await expect(page.locator(".facts")).not.toContainText("RM1");
+  await expect(page.locator(".facts")).toContainText(
+    "Not clear from this letter",
+  );
+  await page.getByText("Show me where").click();
+  await expect(page.locator("blockquote").first()).toHaveText(hold);
+});

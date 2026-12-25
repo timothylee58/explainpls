@@ -636,7 +636,7 @@ export default function App() {
                   "Cloud photo reading is paused. Optional voice tools send speech to AssemblyAI or your browser’s voice service, and narration text to Hedra. Hide personal details before use.",
                   "Bacaan gambar dalam talian dijeda. Alat suara pilihan menghantar suara kepada AssemblyAI atau pelayar, dan teks narasi kepada Hedra. Tutup butiran peribadi dahulu.",
                   "在线照片阅读功能暂时停用。可选语音工具会将语音发给 AssemblyAI 或浏览器语音服务，将朗读内容发给 Hedra。请先遮盖个人资料。",
-                  "網上功能會將相片或問題傳畀 Gemini、語音傳畀 AssemblyAI 或瀏覽器語音服務、旁白文字傳畀 Hedra。請先遮住私人資料。",
+                  "網上相片閱讀功能暫停。自選語音工具會將語音傳畀 AssemblyAI 或瀏覽器語音服務，旁白文字會傳畀 Hedra。請先遮住私人資料。",
                 )}
               </p>
             </>

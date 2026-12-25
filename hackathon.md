@@ -13,7 +13,7 @@
 - **Auth:** none
 - **AI models:** assemblyai-stt-3-7, universal-2 (optional, live calls unverified); Gemini disabled pending independent evidence verification
 - **Started:** 2026-12-24T08:38:51Z
-- **Last updated:** 2026-12-25T13:14:33Z
+- **Last updated:** 2026-12-25T13:57:17Z
 
 ## Partner evidence
 
@@ -43,3 +43,9 @@ Verified lint, TypeScript checks, production build, 33 synthetic unit tests and 
 Updated the AssemblyAI request to STT-3.7 and Universal-2 fallback with explicit EN/MS/ZH routing. Cantonese remains beta browser speech, not a proven AssemblyAI language. Browser recordings are normalized to 16 kHz mono PCM WAV; the backend verifies the full container and rejects recordings beyond 25 seconds before consuming budget or contacting the provider. Added non-content completion metadata to help verify the actual provider action without logging the transcript or key.
 Added separate shared UTC minute/hour/day caps, including 2/12/30 AssemblyAI requests and lower quotas for optional narration/video. Anonymous callers can still exhaust the shared budget; provider spending settings and live partner access must be independently checked before release.
 Verified lint, TypeScript, production build, 49 unit tests and 15 Playwright tests (11 Chromium browser flows, 4 direct mocked Convex handler tests). Real fake-microphone media was normalized and validated; EN/MS API contracts, invalid audio and quota rejection were tested against mocks, never a real paid provider. Documented the live synthetic smoke test in README. No deployment, publication or submission.
+
+
+### 2026-12-25 - review follow-up on stacked P1
+
+Reproduced four review findings on the earlier P0 snapshot. The matcher now retains complete correctly grouped NBSP and narrow-NBSP currency values and refuses malformed or mixed grouping; it detects smart-apostrophe, plural and irregular-space payment holds without altering original counterevidence. Corrected the Cantonese privacy disclosure for the disabled cloud reader.
+Added 10 full-parser regression cases and two browser regressions. The stacked P1 snapshot passed lint, TypeScript, production build, 59 unit tests and 17 Playwright tests (13 Chromium flows and 4 direct mocked handler checks). The real AssemblyAI provider test, public deployment and submission are still unverified.
