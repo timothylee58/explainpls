@@ -153,12 +153,21 @@ test("payment hold and security-code cautions survive together", () => {
   assert.ok(facts.evidence.includes("Payment is on hold."));
   assert.ok(facts.evidence.includes("Send your OTP"));
 });
-test("cloud letter reading fails closed", () => {
-  assert.equal(cloudReadingEnabled(), false);
-  assert.throws(
-    () => assertCloudReadingEnabled(),
-    /Cloud letter reading is disabled/,
-  );
+test("CLOUD_READING=off turns cloud letter reading off", () => {
+  const saved = process.env.CLOUD_READING;
+  try {
+    process.env.CLOUD_READING = "off";
+    assert.equal(cloudReadingEnabled(), false);
+    assert.throws(
+      () => assertCloudReadingEnabled(),
+      /Cloud letter reading is disabled/,
+    );
+    delete process.env.CLOUD_READING;
+    assert.equal(cloudReadingEnabled(), true);
+  } finally {
+    if (saved === undefined) delete process.env.CLOUD_READING;
+    else process.env.CLOUD_READING = saved;
+  }
 });
 
 for (const separator of ["\u00a0", "\u202f"]) {

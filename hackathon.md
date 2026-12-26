@@ -11,7 +11,7 @@
 - **Partner stack:** convex, assemblyai, hedra
 - **Convex features:** schema, tables, indexes, queries, internal mutations, actions
 - **Auth:** none
-- **AI models:** assemblyai-stt-3-7, universal-2 (optional, live calls unverified); Gemini disabled pending independent evidence verification
+- **AI models:** assemblyai-stt-3-7, universal-2 (optional, live calls unverified); gemini-3.8-flash for photo reading and answers (amounts and dates checked against on-device OCR)
 - **Started:** 2026-12-24T08:38:51Z
 - **Last updated:** 2026-12-25T13:57:17Z
 
@@ -55,3 +55,8 @@ Added 10 full-parser regression cases and two browser regressions. The stacked P
 Reproduced English and Malay hold instructions split across lines, which previously left a conflicting amount and deadline visible. Match hold wording within contiguous text blocks and map matching spans back to the untouched source lines; sentence punctuation and blank-line boundaries remain intact. Amount and date extraction rules are unchanged.
 
 Added ten parser regressions (including 3-line and CRLF wraps, unrelated sentences/blocks, and original evidence) and two Chromium paste-flow regressions. Lint, TypeScript, production build, 69 unit and 19 Playwright checks (15 browser flows, 4 mocked handler checks) passed. Wrapped photo OCR itself and the hosted provider path remain unverified. No paid provider calls, deployment or submission. For the later authorized hosted smoke test, upload a synthetic letter photo in a fresh signed-out browser and separately verify the intended Convex deployment's AssemblyAI capability and actual action metadata.
+
+### 2026-12-26 - checked cloud reading
+
+Turned Gemini photo reading and follow-up answers back on, with a `CLOUD_READING=off` switch. The browser now reads each photo on-device first, and Convex shows Gemini's amount or date only when that independent reading contains the same value. Unconfirmed values are hidden from the summary, next step and excerpts, and the result asks the user to check the original (`convex/readingPolicy.ts`, `convex/providers.ts`, `src/App.tsx`, `src/Result.tsx`).
+Updated the cloud policy, privacy and unit tests for the new behaviour, including a mocked Gemini response checked against matching and misread on-device text (`tests/cloud-policy.spec.mjs`). Live Gemini calls remain unverified.

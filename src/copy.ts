@@ -35,6 +35,7 @@ export type Facts = {
   action: string;
   evidence: string[];
   warning: string;
+  unconfirmed?: boolean;
 };
 export type Reading = {
   id: string;

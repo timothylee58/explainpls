@@ -329,6 +329,16 @@ export function Result({
             </div>
           ))}
         </div>
+        {f.unconfirmed && (
+          <p className="fine">
+            {t(
+              "Aina saw an amount or date that this device couldn’t confirm, so it’s hidden. Check the original letter.",
+              "Aina nampak amaun atau tarikh yang peranti ini tidak dapat sahkan, jadi ia disembunyikan. Semak surat asal.",
+              "Aina 看到的金额或日期未能在本机核实，所以已隐藏。请查看原信。",
+              "Aina 見到嘅金額或日期喺本機核實唔到，所以收埋咗。請睇返原信。",
+            )}
+          </p>
+        )}
         <h3>
           {t("What to do next", "Langkah seterusnya", "下一步", "下一步")}
         </h3>
