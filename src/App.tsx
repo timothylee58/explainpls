@@ -633,10 +633,10 @@ export default function App() {
               </p>
               <p>
                 {t(
-                  "Send to Gemini uploads a photo to Google Gemini. Amounts and dates appear only when this device reads them too. Optional voice tools send speech to AssemblyAI or your browser’s voice service, and narration text to Hedra. Hide personal details before use.",
-                  "Hantar ke Gemini memuat naik gambar kepada Google Gemini. Amaun dan tarikh hanya dipaparkan jika peranti ini turut membacanya. Alat suara pilihan menghantar suara kepada AssemblyAI atau pelayar, dan teks narasi kepada Hedra. Tutup butiran peribadi dahulu.",
-                  "“发送给 Gemini”会将照片上传至 Google Gemini。只有本机也读到的金额和日期才会显示。可选语音工具会将语音发给 AssemblyAI 或浏览器语音服务，将朗读内容发给 Hedra。请先遮盖个人资料。",
-                  "「傳畀 Gemini」會將相片上載去 Google Gemini。只有本機都讀到嘅金額同日期先會顯示。自選語音工具會將語音傳畀 AssemblyAI 或瀏覽器語音服務，旁白文字會傳畀 Hedra。請先遮住私人資料。",
+                  "Send to Gemini uploads a photo to Google Gemini, and the text this device read from it to the app's server, which uses it only to check amounts and dates. Amounts and dates appear only when this device reads them too. Optional voice tools send speech to AssemblyAI or your browser’s voice service, and narration text to Hedra. Hide personal details before use.",
+                  "Hantar ke Gemini memuat naik gambar kepada Google Gemini, dan teks yang dibaca oleh peranti ini kepada pelayan aplikasi, yang menggunakannya hanya untuk menyemak amaun dan tarikh. Amaun dan tarikh hanya dipaparkan jika peranti ini turut membacanya. Alat suara pilihan menghantar suara kepada AssemblyAI atau pelayar, dan teks narasi kepada Hedra. Tutup butiran peribadi dahulu.",
+                  "“发送给 Gemini”会将照片上传至 Google Gemini，并将本机读到的文字发给应用服务器，仅用于核对金额和日期。只有本机也读到的金额和日期才会显示。可选语音工具会将语音发给 AssemblyAI 或浏览器语音服务，将朗读内容发给 Hedra。请先遮盖个人资料。",
+                  "「傳畀 Gemini」會將相片上載去 Google Gemini，並將本機讀到嘅文字傳畀應用伺服器，只用嚟核對金額同日期。只有本機都讀到嘅金額同日期先會顯示。自選語音工具會將語音傳畀 AssemblyAI 或瀏覽器語音服務，旁白文字會傳畀 Hedra。請先遮住私人資料。",
                 )}
               </p>
             </>
