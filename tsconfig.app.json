@@ -29,5 +29,10 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src", "convex/readingPolicy.ts"]
+  "include": [
+    "src",
+    "convex/readingPolicy.ts",
+    "convex/budgetPolicy.ts",
+    "convex/voicePolicy.ts"
+  ]
 }

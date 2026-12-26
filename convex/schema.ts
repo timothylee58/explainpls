@@ -7,5 +7,9 @@ export default defineSchema({
     kind: v.string(),
     hour: v.number(),
     count: v.number(),
+    day: v.optional(v.number()),
+    dayCount: v.optional(v.number()),
+    minute: v.optional(v.number()),
+    minuteCount: v.optional(v.number()),
   }).index("by_kind", ["kind"]),
 });
