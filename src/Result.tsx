@@ -23,6 +23,11 @@ import {
   type Reading,
 } from "./copy";
 import { api, client, type Services } from "./client";
+import { encodeRecordedVoice } from "./voice";
+import {
+  maxVoiceSeconds,
+  supportsAssemblyLanguage,
+} from "../convex/voicePolicy";
 
 type Props = {
   reading: Reading;
@@ -104,7 +109,10 @@ function Voice({
       stop.current = () => {
         if (rec.state === "recording") rec.stop();
       };
-      const timer = window.setTimeout(() => stop.current(), 25000);
+      const timer = window.setTimeout(
+        () => stop.current(),
+        maxVoiceSeconds * 1000,
+      );
       cleanup.current = () => {
         clearTimeout(timer);
         stop.current();
@@ -116,7 +124,10 @@ function Voice({
         if (!mounted.current) return;
         set("wait");
         try {
-          const clip = await new Blob(chunks).arrayBuffer();
+          const clip = await encodeRecordedVoice(
+            new Blob(chunks, { type: rec.mimeType }),
+          );
+          if (!mounted.current) return;
           const text = await client!.action(api.providers.transcribe, {
             clip,
             lang,
@@ -469,7 +480,14 @@ export function Result({
           ))}
           {pending && "…"}
         </div>
-        <Voice {...{ lang, t, mic: services.mic, receive: question }} />
+        <Voice
+          {...{
+            lang,
+            t,
+            mic: services.mic && supportsAssemblyLanguage(lang),
+            receive: question,
+          }}
+        />
         <form
           onSubmit={(e) => {
             e.preventDefault();

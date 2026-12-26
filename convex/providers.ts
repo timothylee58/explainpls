@@ -1,6 +1,9 @@
 import { action, type ActionCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { ConvexError, v } from "convex/values";
+import { assertCloudReadingEnabled } from "./readingPolicy";
+import type { BudgetKind } from "./budgetPolicy";
+import { supportsAssemblyLanguage, validVoiceClip } from "./voicePolicy";
 
 const language = v.union(
   v.literal("en"),
@@ -19,9 +22,9 @@ function fail(): never {
     "Provider unavailable. Try again or use the on-device reader.",
   );
 }
-async function budget(ctx: ActionCtx, kind: "video" | "read" | "speech") {
+async function budget(ctx: ActionCtx, kind: BudgetKind) {
   if (!(await ctx.runMutation(internal.letters.consume, { kind })))
-    throw new ConvexError("Hourly limit reached.");
+    throw new ConvexError("Demo usage limit reached. Try again later.");
 }
 async function request(url: string, init: RequestInit) {
   const res = await fetch(url, { ...init, signal: AbortSignal.timeout(45000) });
@@ -37,6 +40,7 @@ async function gemini(
   photo?: ArrayBuffer,
   structured = false,
 ) {
+  assertCloudReadingEnabled();
   const key = process.env.GEMINI_API_KEY;
   if (!key) fail();
   await budget(ctx, "read");
@@ -131,13 +135,14 @@ export const transcribe = action({
   args: { clip: v.bytes(), lang: language },
   handler: async (ctx, { clip, lang }) => {
     const key = process.env.ASSEMBLYAI_API_KEY;
-    if (!key || !clip.byteLength || clip.byteLength > 3_500_000) fail();
-    await budget(ctx, "speech");
+    if (!key || !supportsAssemblyLanguage(lang) || !validVoiceClip(clip))
+      fail();
+    await budget(ctx, "transcript");
     const root = "https://api.assemblyai.com/v2";
     const headers = { authorization: key };
     const upload = await request(root + "/upload", {
       method: "POST",
-      headers,
+      headers: { ...headers, "Content-Type": "application/octet-stream" },
       body: clip,
     });
     const job = await request(root + "/transcript", {
@@ -145,7 +150,7 @@ export const transcribe = action({
       headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify({
         audio_url: upload.upload_url,
-        speech_models: ["universal-3-pro", "universal-2"],
+        speech_models: ["assemblyai-stt-3-7", "universal-2"],
         language_code: lang,
       }),
     });
@@ -154,13 +159,28 @@ export const transcribe = action({
       for (let i = 0; i < 25; i++) {
         await pause(1300);
         const result = await request(url, { headers });
-        if (result.status === "completed" && result.text)
+        if (result.status === "completed" && result.text) {
+          // Operational proof for the live smoke test without logging
+          // a transcript, letter, audio URL, job ID or provider key.
+          const used = result.speech_model_used;
+          console.info("AssemblyAI transcription completed", {
+            requestedLanguage: lang,
+            model:
+              used === "assemblyai-stt-3-7" || used === "universal-2"
+                ? used
+                : "not-reported",
+          });
           return String(result.text).slice(0, 400);
+        }
         if (result.status === "error" || result.status === "completed") fail();
       }
       return fail();
     } finally {
-      await fetch(url, { method: "DELETE", headers }).catch(() => undefined);
+      await fetch(url, {
+        method: "DELETE",
+        headers,
+        signal: AbortSignal.timeout(5000),
+      }).catch(() => undefined);
     }
   },
 });

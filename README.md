@@ -8,7 +8,7 @@ Use Node 22 or newer and run `npm ci`. Run `npm run dev` for the frontend. The p
 
 For the backend, start `npm run backend` in another terminal. For a fresh local project, select the local option without an account if prompted. Restart Vite after the CLI creates its local settings. Use localhost or HTTPS for camera and microphone access.
 
-Choose a fictional sample, paste text or select one image up to 12 MB. The offline reader looks for labelled amounts, deadlines and specific phrases in Malay and English. It can miss conditions and misread text. Compare the highlighted excerpts against the page. The four interface languages are English, Bahasa Melayu, Mandarin and Cantonese (beta).
+Choose a fictional sample, paste text or select one image up to 12 MB. The on-device reader looks for explicitly labelled amounts and validated dates in Malay and English. It refuses malformed, conflicting or ambiguous values, and withholds payment fields when it detects refund, paid/settled or payment-hold wording. It prioritises decisive original lines in the evidence. It can miss conditions or misread text, and a value separated from its label onto another line is not supported. Compare the highlighted excerpts against the page; this is not a payment instruction. The four interface languages are English, Bahasa Melayu, Mandarin and Cantonese (beta).
 
 Only Save to history persists a summary in this browser. Photos, original text, source excerpts and questions are excluded. Anyone using the browser can view saved summaries. Delete an entry using the bin in History. Reloading discards the active session.
 
@@ -18,19 +18,40 @@ Use the Convex dashboard or local Convex CLI to configure **server** variables. 
 
 | Function | Server configuration |
 | --- | --- |
-| Online photo reading and follow-up answers | `GEMINI_API_KEY` and optionally `GEMINI_MODEL` to override the default in `convex/providers.ts`. Use a model supporting image input and JSON responses. |
-| Recorded questions | `ASSEMBLYAI_API_KEY`. Recording is limited to 25 seconds. Without it, supported browsers can provide speech recognition through their own voice service. |
+| Online photo reading and follow-up answers | Disabled in this release (even with a Gemini key configured): the cloud output needs independent source-text verification before it can be enabled. |
+| Recorded questions | `ASSEMBLYAI_API_KEY` (server only). English, Malay and Mandarin requests use AssemblyAI-STT-3.7 with Universal-2 fallback; a provider capability is not proof of live accuracy. The browser converts mic recordings to a canonical 16 kHz mono PCM WAV, and the server validates the file header and 25-second maximum duration before consuming quota or calling AssemblyAI. Cantonese (beta) and disabled services use the browser voice service when supported. |
 | Spoken explanation | `HEDRA_API_KEY` and `HEDRA_VOICE_ID`. Optional `HEDRA_SPEECH_SLUG` and voice overrides ending in `_EN`, `_MS`, `_ZH` or `_YUE`. |
 | Aina video | In addition to speech configuration, supply `HEDRA_AVATAR_ID` for a portrait asset in your Hedra workspace and `HEDRA_MODEL_SLUG` for a model accepting a start image and speech. The portrait is in `public/aina.png`. |
 
 Hedra actions use the [public generation API](https://api.hedra.com/web-app/redoc). Confirm access, billing, supported model slugs, voice languages and the portrait asset in a test workspace. Playback starts from the returned provider URL when ready. The app does not pre-generate paid media.
 
-Use synthetic or fully redacted pages for demos. The on-device option reads the photo locally. The separate Gemini button sends a resized JPEG through Convex. The app does not automatically obscure personal details in the image. Online questions include the summary. Voice recordings use AssemblyAI when enabled, with best-effort transcript deletion. Narration sends text to Hedra. Review each provider's processing and retention terms before using real information.
+Use synthetic or fully redacted pages for demos. The on-device option reads the photo locally. The Gemini photo/answer actions are deliberately disabled in this release; the implementation is retained for future independent evidence verification. If enabled in a future release, the separate photo option would send a resized JPEG and online questions would include the summary. The app does not automatically obscure personal details in an image. Voice recordings use AssemblyAI when enabled, with best-effort transcript deletion. Narration sends text to Hedra. Review each provider's processing and retention terms before using real information.
 
-The Convex database stores shared hourly usage counters only. Allowances are shared across guests, with six video requests, sixty speech operations and sixty Gemini calls per hour. Before public release, review provider spending limits, add abuse protection and test real voices. The hosting component is registered, and no public deployment is needed for local development.
+The Convex database stores shared UTC minute, hour and day counters only. The internal mutation checks and advances all windows together before making a paid provider request.
+
+| Operation | Per minute | Per hour | Per UTC day |
+| --- | ---: | ---: | ---: |
+| AssemblyAI transcription | 2 | 12 | 30 |
+| Hedra narration | 2 | 10 | 20 |
+| Hedra video | 1 | 2 | 4 |
+| Gemini reading (disabled) | 2 | 10 | 30 |
+
+At the transcription cap, at most 12.5 minutes of submitted recording audio per UTC day can reach AssemblyAI; this is not a guarantee about provider billing minimums or fees. Failed upstream requests consume quota conservatively. Legacy hourly-only counters cannot establish same-day usage and fail closed until the next UTC day. This guest-wide budget limits cost and request bursts, but cannot prevent one anonymous visitor consuming the shared quota. Keep optional Hedra keys unset for the submission demo, set provider-specific spending controls before public release, and add visitor-level abuse protection if scaling beyond a demonstration. Test real voice quality and paid account access separately. The hosting component is registered, and no public deployment is needed for local development.
 
 ## Verification
 
+- Run `npm run test:unit` for dependency-free synthetic parser and cloud guardrail regression cases (Node 22.18+ or 24).
 - Run `npm run lint` for app, test and Convex type checks plus ESLint.
 - Run `npm run build` for the production bundle.
-- Run `npx playwright install chromium` if Chromium is missing, then `npm test`. Tests include generated synthetic letter images, simulated camera and speech input, language switching, enlarged text and optional history. They do not require paid providers or establish live provider availability.
+- Run `npx playwright install chromium` if Chromium is missing, then `npm test`. Tests include generated synthetic letter images, simulated camera and speech input, browser audio format conversion, mocked AssemblyAI requests and quota refusals, language switching, enlarged text and optional history. They do not require paid providers or establish live provider availability.
+
+### Live AssemblyAI smoke test (requires configured access)
+
+The mock tests validate the request/response contract but not the provider account or real transcription. Use a separate development deployment, after checking credit and provider spending controls.
+
+1. Configure `ASSEMBLYAI_API_KEY` in the Convex server environment only. Leave Gemini and Hedra keys unset for this check.
+2. Start `npm run backend` and `npm run dev` in separate terminals. Confirm the frontend uses the intended development `VITE_CONVEX_URL` and the voice consent text names AssemblyAI rather than the browser speech service.
+3. Open the fictional tax sample in English. Record only “How much is due?” for 5–10 seconds. Verify a real `providers.transcribe` action and its completion metadata (requested language and provider-reported model, when available) in Convex logs. The action does not log the actual transcript or the key, and attempts to delete the provider job. The proposed transcript must appear in the input before any answer is sent.
+4. Review the transcript, send it, and check the answer against the fictional RM350.00 source line. Repeat once in Malay with “Berapakah jumlahnya?” and verify the selected language/model and source answer. If the provider fails or returns a poor transcript, use the typed input; report the unverified result honestly.
+
+Do not use real letters, share keys, deploy publicly, or use paid media in this smoke test. Use only the authorized test workspace and budget.

@@ -198,3 +198,103 @@ test("language changes and original Malay evidence survive a sample translation"
     await expect(page.locator(".message p").last()).toHaveText("RM350.00");
   }
 });
+
+test("payment-hold evidence overrides a quoted payment amount", async ({
+  page,
+}) => {
+  const hold = "This amount is disputed. Do not make payment while we review.";
+  await page.getByText("Paste letter text").click();
+  await page
+    .getByRole("textbox")
+    .fill(
+      "Bank\nPayment due: 15 January 2027\n" + hold + "\nAmount due: RM350.00",
+    );
+  await page.getByText("Read on this device").click();
+  await expect(page.locator(".facts")).toContainText(
+    "Not clear from this letter",
+  );
+  await expect(page.locator(".facts")).not.toContainText("RM350.00");
+  await expect(page.locator(".facts")).not.toContainText("15 January 2027");
+  await expect(page.locator(".error")).toContainText("payment-hold");
+  await page.getByText("Show me where").click();
+  await expect(page.locator("blockquote").first()).toHaveText(hold);
+  await page.getByRole("textbox").fill("How much is due?");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.locator(".message p")).toHaveText(
+    "Not clear from this letter",
+  );
+});
+
+test("Cantonese privacy disclosure matches the disabled cloud reader", async ({
+  page,
+}) => {
+  await page.locator(".language").click();
+  await page.locator(".popup .choice").nth(3).click();
+  await page.getByRole("button", { name: "私隱", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("網上相片閱讀功能暫停");
+  await expect(dialog).toContainText("AssemblyAI");
+  await expect(dialog).not.toContainText("Gemini");
+});
+
+test("no-break currency is displayed in full; a curly plural hold withholds it", async ({
+  page,
+}) => {
+  const amount = "RM1\u202f234.56";
+  await page.getByText("Paste letter text").click();
+  await page
+    .getByRole("textbox")
+    .fill("Amount due: " + amount + "\nDue date: 15 January 2027");
+  await page.getByText("Read on this device").click();
+  // Text locators normalize whitespace; check the exact underlying value.
+  await expect(page.locator(".facts strong").first()).toHaveJSProperty(
+    "textContent",
+    amount,
+  );
+  await page.getByText("Back to home", { exact: true }).click();
+  const hold = "Don’t make payments while we review.";
+  await page.getByText("Paste letter text").click();
+  await page
+    .getByRole("textbox")
+    .fill(
+      "Amount due: " + amount + "\n" + hold + "\nDue date: 15 January 2027",
+    );
+  await page.getByText("Read on this device").click();
+  await expect(page.locator(".facts")).not.toContainText("RM1");
+  await expect(page.locator(".facts")).toContainText(
+    "Not clear from this letter",
+  );
+  await page.getByText("Show me where").click();
+  await expect(page.locator("blockquote").first()).toHaveText(hold);
+});
+
+for (const [header, first, second] of [
+  [
+    "Income tax notice\nAmount due: RM350.00\nPayment due: 31 January 2027",
+    "Do not make",
+    "payments while we review.",
+  ],
+  [
+    "Notis cukai pendapatan\nBaki cukai perlu dibayar: RM350.00\nTarikh akhir: 31 Januari 2027",
+    "Jangan buat",
+    "bayaran sehingga semakan selesai.",
+  ],
+]) {
+  test(
+    "pasted wrapped hold keeps both evidence lines: " + first,
+    async ({ page }) => {
+      await page.getByText("Paste letter text").click();
+      await page.getByRole("textbox").fill([header, first, second].join("\n"));
+      await page.getByText("Read on this device").click();
+      await expect(page.locator(".facts")).not.toContainText("RM350.00");
+      await expect(page.locator(".facts")).not.toContainText(/31 Jan/);
+      await expect(page.locator(".facts")).toContainText(
+        "Not clear from this letter",
+      );
+      await expect(page.locator(".error")).toContainText("payment-hold");
+      await page.getByText("Show me where").click();
+      await expect(page.locator("blockquote").nth(0)).toHaveText(first);
+      await expect(page.locator("blockquote").nth(1)).toHaveText(second);
+    },
+  );
+}
