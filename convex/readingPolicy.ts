@@ -14,14 +14,14 @@ export function assertCloudReadingEnabled(): void {
   }
 }
 
-// OCR often splits or merges spaces and punctuation, so compare letters and digits only.
-const squash = (s: string) =>
-  s
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]/gu, "");
+// OCR splits or merges spaces and punctuation, so compare runs of letters and
+// digits as whole tokens. Numbers drop leading zeros, so 01 and 1 are equal.
+const tokens = (s: string) =>
+  (s.normalize("NFKC").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).map(
+    (t) => (/^\d+$/.test(t) ? String(Number(t)) : t),
+  );
 
-// "RM 1,234.50", "RM1 234.50" and "1234.5" all become 123450 cents.
+// "RM 1,234.50", "RM1 234.50" and "RM1234.5" all become 123450 cents.
 function cents(token: string): number | null {
   const t = token.replace(/[\s\u00a0\u202f]/g, "");
   const m = t.match(/^(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?$/);
@@ -31,24 +31,49 @@ function cents(token: string): number | null {
   return Number.isSafeInteger(whole) ? whole * 100 + frac : null;
 }
 
-// Thousands groups may be split by a comma or a same-line space; anything else ends the number.
-const numberTokens = (s: string) =>
-  (
-    s.match(
-      /\d{1,3}(?:[, \u00a0\u202f]\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?/g,
-    ) ?? []
-  )
-    .map(cents)
+// Only a number written after RM or MYR counts as money, so days, years and
+// quantities can't confirm an amount. Thousands groups may be split by a comma
+// or a same-line space; a number that runs on into more digits, or into a
+// comma or point followed by digits, is not taken at all.
+const MONEY =
+  /(?:\bRM|\bMYR)[ \u00a0\u202f]?(\d{1,3}(?:[, \u00a0\u202f]\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)(?![\d]|[.,]\d)/gi;
+
+const moneyTokens = (s: string) =>
+  [...s.matchAll(MONEY)]
+    .map((m) => cents(m[1]))
     .filter((n): n is number => n !== null);
 
 export function amountConfirmed(amount: string, local: string): boolean {
-  const wanted = numberTokens(amount);
+  const wanted = moneyTokens(amount);
   if (wanted.length !== 1 || wanted[0] === 0) return false;
-  return numberTokens(local).includes(wanted[0]);
+  return moneyTokens(local).includes(wanted[0]);
 }
 
 export function dateConfirmed(deadline: string, local: string): boolean {
-  const want = squash(deadline);
-  // At least six letters and digits, so a bare year or month can't confirm a date.
-  return want.length >= 6 && /\d/.test(want) && squash(local).includes(want);
+  const want = tokens(deadline);
+  // Day, month and year: at least three tokens, so a bare year or month can't confirm a date.
+  if (want.length < 3 || !want.some((t) => /^\d+$/.test(t))) return false;
+  const page = tokens(local);
+  for (let i = 0; i + want.length <= page.length; i++)
+    if (want.every((t, j) => page[i + j] === t)) return true;
+  return false;
 }
+
+// Used to hide amounts and dates from free text when either value is withheld,
+// whatever wording Gemini used for them.
+const MONTHS =
+  "jan(?:uary|uari)?|feb(?:ruary|ruari)?|mar(?:ch)?|mac|apr(?:il)?|may|mei|jun(?:e)?|jul(?:y|ai)?|aug(?:ust)?|ogos|sep(?:t(?:ember)?)?|oct(?:ober)?|okt(?:ober)?|nov(?:ember)?|dec(?:ember)?|dis(?:ember)?";
+const MONEY_TEXT =
+  /(?:\bRM|\bMYR|ringgit)[ \u00a0\u202f]?\d[\d,. \u00a0\u202f]*|\d[\d,.]*[ \u00a0\u202f]?(?:ringgit|令吉)/gi;
+const DATE_TEXT = new RegExp(
+  "\\b\\d{1,2}[./-]\\d{1,2}[./-]\\d{2,4}\\b|\\b\\d{1,2}(?:st|nd|rd|th)?\\s+(?:" +
+    MONTHS +
+    ")\\.?,?\\s+\\d{4}\\b|\\b(?:" +
+    MONTHS +
+    ")\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?,?\\s+\\d{4}\\b|\\d{4}\\s*年\\s*\\d{1,2}\\s*月(?:\\s*\\d{1,2}\\s*[日号號])?",
+  "gi",
+);
+export const hasMoney = (s: string) => new RegExp(MONEY_TEXT.source, "i").test(s);
+export const hasDate = (s: string) => new RegExp(DATE_TEXT.source, "i").test(s);
+export const hideMoney = (s: string) => s.replace(MONEY_TEXT, "[…] ").trim();
+export const hideDates = (s: string) => s.replace(DATE_TEXT, "[…]");

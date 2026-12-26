@@ -5,6 +5,10 @@ import {
   amountConfirmed,
   assertCloudReadingEnabled,
   dateConfirmed,
+  hasDate,
+  hasMoney,
+  hideDates,
+  hideMoney,
 } from "./readingPolicy";
 import type { BudgetKind } from "./budgetPolicy";
 import { supportsAssemblyLanguage, validVoiceClip } from "./voicePolicy";
@@ -109,26 +113,43 @@ export const explain = action({
         ? field(val)
         : "";
     const page = local.slice(0, 10000);
+    // Anything Gemini offered counts, quoted in an excerpt or not, so an unquoted
+    // value is withheld and flagged instead of silently dropped.
+    const offeredAmount = field(o.amount).trim();
+    const offeredDeadline = field(o.deadline).trim();
     const amount = supported(o.amount);
     const deadline = supported(o.deadline);
-    const shownAmount = amountConfirmed(amount, page) ? amount : "";
-    const shownDeadline = dateConfirmed(deadline, page) ? deadline : "";
-    // A withheld value must not slip back in through the summary, next step or excerpts.
-    const withheld = [
-      amount && !shownAmount ? amount : "",
-      deadline && !shownDeadline ? deadline : "",
-    ].filter(Boolean);
-    const hide = (s: string) =>
-      withheld.reduce((acc, w) => acc.split(w).join("[…]"), s);
+    const shownAmount = amount && amountConfirmed(amount, page) ? amount : "";
+    const shownDeadline =
+      deadline && dateConfirmed(deadline, page) ? deadline : "";
+    // Free text keeps an amount or date only when that field was confirmed, so
+    // an unchecked value can't slip back in, whatever wording Gemini used.
+    const hideAmount = !shownAmount;
+    const hideDeadline = !shownDeadline;
+    const hide = (s: string) => {
+      let out = s;
+      if (hideAmount) out = hideMoney(out);
+      if (hideDeadline) out = hideDates(out);
+      return out;
+    };
+    const text = [o.title, o.summary, o.action, o.warning].map(field);
+    const shown = text.map(hide);
+    const kept = evidence.filter(
+      (s) => !(hideAmount && hasMoney(s)) && !(hideDeadline && hasDate(s)),
+    );
     return {
-      title: hide(field(o.title)),
-      summary: hide(field(o.summary)),
+      title: shown[0],
+      summary: shown[1],
       amount: shownAmount,
       deadline: shownDeadline,
-      unconfirmed: withheld.length > 0,
-      action: hide(field(o.action)),
-      warning: hide(field(o.warning)),
-      evidence: evidence.filter((s) => !withheld.some((w) => s.includes(w))),
+      unconfirmed:
+        Boolean(offeredAmount && !shownAmount) ||
+        Boolean(offeredDeadline && !shownDeadline) ||
+        shown.some((s, i) => s !== text[i]) ||
+        kept.length !== evidence.length,
+      action: shown[2],
+      warning: shown[3],
+      evidence: kept,
     };
   },
 });

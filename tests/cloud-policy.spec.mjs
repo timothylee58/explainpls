@@ -1,7 +1,12 @@
 import { test, expect } from "@playwright/test";
 import { capabilities } from "../convex/letters.ts";
 import { ask, explain } from "../convex/providers.ts";
-import { amountConfirmed, dateConfirmed } from "../convex/readingPolicy.ts";
+import {
+  amountConfirmed,
+  dateConfirmed,
+  hideDates,
+  hideMoney,
+} from "../convex/readingPolicy.ts";
 
 // A tiny JPEG-shaped buffer: the action only checks the first byte and size.
 const photo = new Uint8Array([255, 216, 255, 224]).buffer;
@@ -109,6 +114,25 @@ test(
       });
       expect(nothing.amount).toBe("");
       expect(nothing.unconfirmed).toBe(true);
+
+      // An amount Gemini didn't quote in an excerpt is withheld and flagged, and
+      // a reworded copy in the summary is hidden too.
+      globalThis.fetch = async () =>
+        gemini({
+          ...letter,
+          amount: "RM350",
+          summary: "You owe RM 350 by 31 January 2027.",
+          evidence: ["Tarikh akhir bayaran: 31 Januari 2027"],
+        });
+      const unquoted = await explain._handler(ctx, {
+        photo,
+        lang: "en",
+        local: ocr,
+      });
+      expect(unquoted.amount).toBe("");
+      expect(unquoted.deadline).toBe("31 Januari 2027");
+      expect(unquoted.unconfirmed).toBe(true);
+      expect(unquoted.summary).not.toContain("350");
     },
   ),
 );
@@ -116,14 +140,34 @@ test(
 test("amount and date matching tolerates OCR spacing but not other values", () => {
   expect(amountConfirmed("RM1,234.50", "Jumlah RM 1 234.50 perlu dibayar")).toBe(true);
   expect(amountConfirmed("RM1,234.50", "Jumlah RM1234.5")).toBe(true);
+  expect(amountConfirmed("RM82.00", "MYR 82.00")).toBe(true);
+  expect(amountConfirmed("RM350.00", "RM350.00 31/01/2027")).toBe(true);
   expect(amountConfirmed("RM1,234.50", "Jumlah RM1,243.50")).toBe(false);
   expect(amountConfirmed("RM0.00", "RM0.00")).toBe(false);
   expect(amountConfirmed("RM10 or RM20", "RM10 RM20")).toBe(false);
+  expect(amountConfirmed("RM1,234.50", "RM 1\n234.50")).toBe(false);
+  // Days, years and other numbers without RM never confirm an amount.
+  expect(amountConfirmed("RM31.00", "Tarikh 31 Januari 2027")).toBe(false);
+  expect(amountConfirmed("RM2027", "Tahun 2027")).toBe(false);
+  // A number that runs on into more digits or a comma decimal is not taken.
+  expect(amountConfirmed("RM350.00", "RM350,50")).toBe(false);
+  expect(amountConfirmed("RM1,234.00", "RM1 2345")).toBe(false);
+
   expect(dateConfirmed("31 Januari 2027", "tarikh: 31  Januari\n2027")).toBe(true);
-  expect(dateConfirmed("31 Januari 2027", "tarikh: 13 Januari 2027")).toBe(false);
   expect(dateConfirmed("15/01/2027", "Tarikh: 15.01.2027")).toBe(true);
+  expect(dateConfirmed("1/2/2027", "01.02.2027")).toBe(true);
+  expect(dateConfirmed("31 Januari 2027", "tarikh: 13 Januari 2027")).toBe(false);
+  // A shorter date can't match inside a longer one.
+  expect(dateConfirmed("1 Januari 2027", "Tarikh: 31 Januari 2027")).toBe(false);
   expect(dateConfirmed("2027", "2027")).toBe(false);
   expect(dateConfirmed("Jan", "Jan")).toBe(false);
-  expect(amountConfirmed("RM350.00", "RM350.00 31/01/2027")).toBe(true);
-  expect(amountConfirmed("RM1,234.50", "RM 1\n234.50")).toBe(false);
+});
+
+test("hidden values don't come back through other wording", () => {
+  expect(hideMoney("You owe RM 350.00 by Friday.")).toBe("You owe […] by Friday.");
+  expect(hideMoney("您需支付 RM350。")).not.toContain("350");
+  expect(hideDates("Pay by 31 January 2027 or 15/01/2027.")).toBe(
+    "Pay by […] or […].",
+  );
+  expect(hideDates("请在2027年1月31日前付款")).not.toContain("2027");
 });
