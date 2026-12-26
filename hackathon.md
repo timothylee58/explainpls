@@ -43,3 +43,9 @@ Verified lint, TypeScript checks, production build, 33 synthetic unit tests and 
 
 Reproduced and corrected four review findings. Valid no-break and narrow-no-break grouped currency is retained in full; malformed or mixed grouping remains unknown rather than displaying a numeric prefix. Smart apostrophes, irregular spaces and plural payment holds are detected while preserving the verbatim original evidence. The Cantonese privacy dialogue now matches the disabled cloud reader.
 Added 10 full-parser unit regressions and two browser regressions. Lint, TypeScript, production build, 43 unit tests and 12 Playwright tests passed, including a rerun against the built production preview (11 Chromium browser flows and one direct mocked cloud handler check). No paid provider call, deployment or submission.
+
+### 2026-12-26 - wrapped payment hold regression
+
+Reproduced English and Malay hold instructions split across lines, which previously left a conflicting amount and deadline visible. Match hold wording within contiguous text blocks and map matching spans back to the untouched source lines; sentence punctuation and blank-line boundaries remain intact. Amount and date extraction rules are unchanged.
+
+Added ten parser regressions (including 3-line and CRLF wraps, unrelated sentences/blocks, and original evidence) and two Chromium paste-flow regressions. Lint, TypeScript, production build, 53 unit and 14 Playwright checks (13 browser flows, 1 mocked handler checks) passed. Wrapped photo OCR itself and the hosted provider path remain unverified. No paid provider calls, deployment or submission. For the later authorized hosted smoke test, upload a synthetic letter photo in a fresh signed-out browser and separately verify the intended Convex deployment's AssemblyAI capability and actual action metadata.
