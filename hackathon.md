@@ -49,3 +49,9 @@ Verified lint, TypeScript, production build, 49 unit tests and 15 Playwright tes
 
 Reproduced four review findings on the earlier P0 snapshot. The matcher now retains complete correctly grouped NBSP and narrow-NBSP currency values and refuses malformed or mixed grouping; it detects smart-apostrophe, plural and irregular-space payment holds without altering original counterevidence. Corrected the Cantonese privacy disclosure for the disabled cloud reader.
 Added 10 full-parser regression cases and two browser regressions. The stacked P1 snapshot passed lint, TypeScript, production build, 59 unit tests and 17 Playwright tests (13 Chromium flows and 4 direct mocked handler checks). The real AssemblyAI provider test, public deployment and submission are still unverified.
+
+### 2026-12-26 - wrapped payment hold regression
+
+Reproduced English and Malay hold instructions split across lines, which previously left a conflicting amount and deadline visible. Match hold wording within contiguous text blocks and map matching spans back to the untouched source lines; sentence punctuation and blank-line boundaries remain intact. Amount and date extraction rules are unchanged.
+
+Added ten parser regressions (including 3-line and CRLF wraps, unrelated sentences/blocks, and original evidence) and two Chromium paste-flow regressions. Lint, TypeScript, production build, 69 unit and 19 Playwright checks (15 browser flows, 4 mocked handler checks) passed. Wrapped photo OCR itself and the hosted provider path remain unverified. No paid provider calls, deployment or submission. For the later authorized hosted smoke test, upload a synthetic letter photo in a fresh signed-out browser and separately verify the intended Convex deployment's AssemblyAI capability and actual action metadata.

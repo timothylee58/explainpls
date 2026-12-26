@@ -215,3 +215,81 @@ for (const hold of [
     },
   );
 }
+
+const wrappedHolds = [
+  [
+    "en",
+    "Income tax notice\nAmount due: RM350.00\nPayment due: 31 January 2027",
+    ["Do not make", "payments while we review."],
+  ],
+  [
+    "ms",
+    "Notis cukai pendapatan\nBaki cukai perlu dibayar: RM350.00\nTarikh akhir: 31 Januari 2027",
+    ["Jangan buat", "bayaran sehingga semakan selesai."],
+  ],
+  [
+    "en",
+    "Amount due: RM350.00\nPayment due: 31 January 2027",
+    ["Do not", "make", "payments while we review."],
+  ],
+  [
+    "en",
+    "Amount due: RM350.00\nPayment due: 31 January 2027",
+    ["Don’t\u00a0make", "payments while we review."],
+  ],
+];
+for (const [lang, header, hold] of wrappedHolds) {
+  test(
+    "withholds wrapped hold and preserves all decisive lines: " +
+      hold.join(" / "),
+    () => {
+      const facts = parse(header + "\n" + hold.join("\n"), lang);
+      assert.equal(facts.amount, "");
+      assert.equal(facts.deadline, "");
+      assert.ok(facts.warning);
+      assert.deepEqual(facts.evidence.slice(0, hold.length), hold);
+      assert.equal(
+        localAnswer("How much is due?", facts, en),
+        "Not clear from this letter",
+      );
+    },
+  );
+}
+
+test("CRLF wrapped payment hold preserves both source lines", () => {
+  const facts = parse(
+    "Amount due: RM350.00\r\nPayment due: 31 January 2027\r\nDo not make\r\npayments while we review.",
+  );
+  assert.equal(facts.amount, "");
+  assert.deepEqual(facts.evidence.slice(0, 2), [
+    "Do not make",
+    "payments while we review.",
+  ]);
+});
+
+for (const unrelated of [
+  "Do not make.\nPayments are accepted at the counter.",
+  "Do not make\n\nPayments are accepted at the counter.",
+  "Jangan buat.\nBayaran diterima di kaunter.",
+  "Jangan buat\n\nBayaran diterima di kaunter.",
+]) {
+  test(
+    "does not join unrelated sentences or blocks: " +
+      unrelated.replaceAll("\n", " / "),
+    () => {
+      const facts = parse(
+        "Amount due: RM350.00\nPayment due: 31 January 2027\n" + unrelated,
+      );
+      assert.equal(facts.amount, "RM350.00");
+      assert.equal(facts.deadline, "31 January 2027");
+      assert.equal(facts.warning, "");
+    },
+  );
+}
+
+test("a single-line hold does not implicate unrelated adjacent text", () => {
+  const facts = parse(
+    "Unrelated heading\nPayment is on hold.\nUnrelated footer",
+  );
+  assert.deepEqual(facts.evidence, ["Payment is on hold."]);
+});

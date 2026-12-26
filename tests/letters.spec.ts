@@ -267,3 +267,34 @@ test("no-break currency is displayed in full; a curly plural hold withholds it",
   await page.getByText("Show me where").click();
   await expect(page.locator("blockquote").first()).toHaveText(hold);
 });
+
+for (const [header, first, second] of [
+  [
+    "Income tax notice\nAmount due: RM350.00\nPayment due: 31 January 2027",
+    "Do not make",
+    "payments while we review.",
+  ],
+  [
+    "Notis cukai pendapatan\nBaki cukai perlu dibayar: RM350.00\nTarikh akhir: 31 Januari 2027",
+    "Jangan buat",
+    "bayaran sehingga semakan selesai.",
+  ],
+]) {
+  test(
+    "pasted wrapped hold keeps both evidence lines: " + first,
+    async ({ page }) => {
+      await page.getByText("Paste letter text").click();
+      await page.getByRole("textbox").fill([header, first, second].join("\n"));
+      await page.getByText("Read on this device").click();
+      await expect(page.locator(".facts")).not.toContainText("RM350.00");
+      await expect(page.locator(".facts")).not.toContainText(/31 Jan/);
+      await expect(page.locator(".facts")).toContainText(
+        "Not clear from this letter",
+      );
+      await expect(page.locator(".error")).toContainText("payment-hold");
+      await page.getByText("Show me where").click();
+      await expect(page.locator("blockquote").nth(0)).toHaveText(first);
+      await expect(page.locator("blockquote").nth(1)).toHaveText(second);
+    },
+  );
+}

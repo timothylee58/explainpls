@@ -143,10 +143,8 @@ export const safety = (t: Say) =>
   );
 export function localFacts(raw: string, lang: Lang): Facts {
   const t = words(lang),
-    lines = raw
-      .split(/\n/)
-      .map((l) => l.trim())
-      .filter(Boolean);
+    sourceLines = raw.split(/\r?\n/).map((l) => l.trim()),
+    lines = sourceLines.filter(Boolean);
   const matchers = [
     /LHDN|HASiL\b|cukai pendapatan|income tax/i,
     /\bJPJ\b|cukai jalan|road tax|motor vehicle|jabatan pengangkutan/i,
@@ -250,12 +248,44 @@ export function localFacts(raw: string, lang: Lang): Facts {
     /\b(?:(?:tiada|tidak ada) (?:baki|bayaran|jumlah) (?:perlu dibayar|tertunggak|diperlukan)|tiada (?:tunggakan|baki tertunggak)|tidak perlu (?:membuat )?bayar(?:an)?|(?:telah|sudah) (?:dibayar|bayar)|bayaran penuh diterima)\b/i,
     /\b(?:jangan (?:buat |membuat |teruskan )?bayar(?:an)?|bayaran (?:ditangguh(?:kan)?|digantung|dipertikaikan|dibatalkan)|(?:amaun|jumlah|baki) (?:dipertikaikan|dibatalkan))\b/i,
   ];
-  const paymentCounterevidence = lines.filter((line) => {
-    // OCR and mobile keyboards often use smart apostrophes and irregular
-    // spaces. Normalize only for detection, never the displayed evidence.
-    const matching = line.replace(/[’‘ʼ]/g, "'").replace(/[\t\p{Zs}]+/gu, " ");
-    return paymentStops.some((stop) => stop.test(matching));
-  });
+  // Match within contiguous text blocks so a soft OCR/paste line break
+  // cannot turn a payment hold into an apparent instruction to pay.
+  // Blank lines remain boundaries; punctuation is never stripped.
+  const paymentCounterevidence: string[] = [];
+  let block: { original: string; start: number; end: number }[] = [];
+  let matching = "";
+  const finishBlock = () => {
+    const decisive = new Set<number>();
+    for (const stop of paymentStops) {
+      for (const match of matching.matchAll(
+        new RegExp(stop.source, stop.flags + "g"),
+      )) {
+        const end = match.index + match[0].length;
+        block.forEach((line, index) => {
+          if (line.start < end && line.end > match.index) decisive.add(index);
+        });
+      }
+    }
+    for (const index of [...decisive].sort((a, b) => a - b))
+      paymentCounterevidence.push(block[index].original);
+    block = [];
+    matching = "";
+  };
+  for (const original of sourceLines) {
+    if (!original) {
+      finishBlock();
+      continue;
+    }
+    // Normalize only for detection, never the displayed evidence.
+    const normalized = original
+      .replace(/[’‘ʼ]/g, "'")
+      .replace(/[\t\p{Zs}]+/gu, " ");
+    if (matching) matching += " ";
+    const start = matching.length;
+    matching += normalized;
+    block.push({ original, start, end: matching.length });
+  }
+  finishBlock();
   const paymentBlocked = paymentCounterevidence.length > 0;
   const amount = paymentBlocked ? "" : amountResult.value;
   const deadline = paymentBlocked ? "" : deadlineResult.value;
