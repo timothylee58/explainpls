@@ -13,7 +13,7 @@
 - **Auth:** none
 - **AI models:** assemblyai-stt-3-7, universal-2 (optional, live calls unverified); gemini-3.8-flash for photo reading and answers (amounts and dates checked against on-device OCR)
 - **Started:** 2026-12-24T08:38:51Z
-- **Last updated:** 2026-12-25T13:57:17Z
+- **Last updated:** 2026-12-26T12:04:33Z
 
 ## Partner evidence
 
@@ -60,4 +60,5 @@ Added ten parser regressions (including 3-line and CRLF wraps, unrelated sentenc
 
 Turned Gemini photo reading and follow-up answers back on, with a `CLOUD_READING=off` switch. The browser now reads each photo on-device first, and Convex shows Gemini's amount or date only when that independent reading contains the same value. Unconfirmed values are hidden from the summary, next step and excerpts, and the result asks the user to check the original (`convex/readingPolicy.ts`, `convex/providers.ts`, `src/App.tsx`, `src/Result.tsx`).
 Updated the cloud policy, privacy and unit tests for the new behaviour, including a mocked Gemini response checked against matching and misread on-device text (`tests/cloud-policy.spec.mjs`). Live Gemini calls remain unverified.
-After an automated review, tightened the check: only an RM or MYR amount on the phone's reading can confirm Gemini's amount, dates must match as whole day, month and year tokens, an unquoted value is withheld and flagged, and any amount or date pattern is removed from the free text when its field is unconfirmed.
+After an automated review, tightened the check: only an RM or MYR amount on the phone's reading can confirm Gemini's amount, dates must match as whole day, month and year tokens, an unquoted value is withheld and flagged, and supported amount and date formats are removed from the free text unless they are the confirmed value.
+A second automated review led to stricter rules: with more than one amount on the page the match must be on a line labelled as owed, malformed amounts and impossible dates never confirm, ISO and two-digit-year dates are hidden too, a bare number equal to a withheld amount is removed, and only the confirmed amount or date may stay in free text. Added a test for Gemini follow-up answers.

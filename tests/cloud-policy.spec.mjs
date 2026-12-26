@@ -6,6 +6,8 @@ import {
   dateConfirmed,
   hideDates,
   hideMoney,
+  onlyConfirmedDates,
+  onlyConfirmedMoney,
 } from "../convex/readingPolicy.ts";
 
 // A tiny JPEG-shaped buffer: the action only checks the first byte and size.
@@ -137,8 +139,95 @@ test(
   ),
 );
 
+test(
+  "follow-up answers call Gemini once, use a budget slot and pass the summary",
+  withEnv(
+    { GEMINI_API_KEY: "fake-test-key-never-sent", CLOUD_READING: undefined },
+    async () => {
+      const sent = [];
+      globalThis.fetch = async (_url, init) => {
+        sent.push(JSON.parse(init.body));
+        return {
+          ok: true,
+          json: async () => ({
+            candidates: [
+              {
+                content: { parts: [{ text: "The letter asks for RM350.00." }] },
+              },
+            ],
+          }),
+        };
+      };
+      const budgets = [];
+      const ctx = {
+        runMutation: async (_ref, args) => {
+          budgets.push(args);
+          return true;
+        },
+      };
+      const answer = await ask._handler(ctx, {
+        question: "How much?",
+        facts: "Summary: RM350.00 due 31 Januari 2027",
+        lang: "en",
+      });
+      expect(answer).toBe("The letter asks for RM350.00.");
+      expect(sent).toHaveLength(1);
+      expect(JSON.stringify(sent[0])).toContain("RM350.00 due 31 Januari 2027");
+      expect(budgets).toEqual([{ kind: "read" }]);
+    },
+  ),
+);
+
+test(
+  "a past payment can't confirm the amount, and other values stay hidden",
+  withEnv(
+    { GEMINI_API_KEY: "fake-test-key-never-sent", CLOUD_READING: undefined },
+    async () => {
+      const ctx = { runMutation: async () => true };
+      const ocr =
+        "Bayaran lepas: RM350.00\nBaki cukai yang perlu dibayar: RM 120.00\nTarikh akhir bayaran: 31 Januari 2027";
+      globalThis.fetch = async () =>
+        gemini({
+          ...letter,
+          summary:
+            "Pay RM120.00 by 31 Januari 2027. Last time you paid RM350.00 on 2026-06-30.",
+          amount: "RM120.00",
+          evidence: [
+            "Baki cukai yang perlu dibayar: RM120.00",
+            "Tarikh akhir bayaran: 31 Januari 2027",
+            "Bayaran lepas: RM350.00 pada 30/06/2026",
+          ],
+        });
+      const r = await explain._handler(ctx, { photo, lang: "en", local: ocr });
+      expect(r.amount).toBe("RM120.00");
+      expect(r.deadline).toBe("31 Januari 2027");
+      expect(r.summary).toContain("RM120.00");
+      expect(r.summary).toContain("31 Januari 2027");
+      expect(r.summary).not.toContain("350");
+      expect(r.summary).not.toContain("2026");
+      expect(r.evidence).toHaveLength(2);
+      expect(r.unconfirmed).toBe(true);
+
+      globalThis.fetch = async () =>
+        gemini({
+          ...letter,
+          evidence: ["Bayaran lepas: RM350.00", ...letter.evidence],
+        });
+      const past = await explain._handler(ctx, {
+        photo,
+        lang: "en",
+        local: ocr,
+      });
+      expect(past.amount).toBe("");
+      expect(past.summary).not.toContain("350");
+    },
+  ),
+);
+
 test("amount and date matching tolerates OCR spacing but not other values", () => {
-  expect(amountConfirmed("RM1,234.50", "Jumlah RM 1 234.50 perlu dibayar")).toBe(true);
+  expect(
+    amountConfirmed("RM1,234.50", "Jumlah RM 1 234.50 perlu dibayar"),
+  ).toBe(true);
   expect(amountConfirmed("RM1,234.50", "Jumlah RM1234.5")).toBe(true);
   expect(amountConfirmed("RM82.00", "MYR 82.00")).toBe(true);
   expect(amountConfirmed("RM350.00", "RM350.00 31/01/2027")).toBe(true);
@@ -152,22 +241,66 @@ test("amount and date matching tolerates OCR spacing but not other values", () =
   // A number that runs on into more digits or a comma decimal is not taken.
   expect(amountConfirmed("RM350.00", "RM350,50")).toBe(false);
   expect(amountConfirmed("RM1,234.00", "RM1 2345")).toBe(false);
+  expect(amountConfirmed("RM1.00", "RM1 2345")).toBe(false);
+  expect(amountConfirmed("RM350.00", "RM\n350.00")).toBe(true);
+  expect(
+    amountConfirmed(
+      "RM350.00",
+      "Paid last month RM350.00\nAmount due RM120.00",
+    ),
+  ).toBe(false);
+  expect(
+    amountConfirmed(
+      "RM120.00",
+      "Paid last month RM350.00\nAmount due RM120.00",
+    ),
+  ).toBe(true);
 
-  expect(dateConfirmed("31 Januari 2027", "tarikh: 31  Januari\n2027")).toBe(true);
+  expect(dateConfirmed("31 Januari 2027", "tarikh: 31  Januari\n2027")).toBe(
+    true,
+  );
   expect(dateConfirmed("15/01/2027", "Tarikh: 15.01.2027")).toBe(true);
   expect(dateConfirmed("1/2/2027", "01.02.2027")).toBe(true);
-  expect(dateConfirmed("31 Januari 2027", "tarikh: 13 Januari 2027")).toBe(false);
+  expect(dateConfirmed("31 Januari 2027", "tarikh: 13 Januari 2027")).toBe(
+    false,
+  );
   // A shorter date can't match inside a longer one.
-  expect(dateConfirmed("1 Januari 2027", "Tarikh: 31 Januari 2027")).toBe(false);
+  expect(dateConfirmed("1 Januari 2027", "Tarikh: 31 Januari 2027")).toBe(
+    false,
+  );
   expect(dateConfirmed("2027", "2027")).toBe(false);
   expect(dateConfirmed("Jan", "Jan")).toBe(false);
+  expect(dateConfirmed("31/02/2027", "31/02/2027")).toBe(false);
+  expect(dateConfirmed("29/02/2028", "29.02.2028")).toBe(true);
 });
 
 test("hidden values don't come back through other wording", () => {
-  expect(hideMoney("You owe RM 350.00 by Friday.")).toBe("You owe […] by Friday.");
+  expect(hideMoney("You owe RM 350.00 by Friday.")).toBe(
+    "You owe […] by Friday.",
+  );
   expect(hideMoney("您需支付 RM350。")).not.toContain("350");
   expect(hideDates("Pay by 31 January 2027 or 15/01/2027.")).toBe(
     "Pay by […] or […].",
   );
   expect(hideDates("请在2027年1月31日前付款")).not.toContain("2027");
+  expect(hideDates("Due 2027-01-31, 31 Jan 27 or Jan 31, 2027.")).toBe(
+    "Due […], […] or […].",
+  );
+  expect(hideMoney("Pay RM\n350.00 now.")).toBe("Pay […] now.");
+  expect(hideMoney("You owe 350.00 now.", null, 35000)).toBe(
+    "You owe […] now.",
+  );
+});
+
+test("only the confirmed amount and date stay in free text", () => {
+  expect(hideMoney("Pay RM120.00, not RM350.00.", 12000)).toBe(
+    "Pay RM120.00, not […].",
+  );
+  expect(hideDates("Due 2027-01-31, also 5 Feb 2027.", "31 Januari 2027")).toBe(
+    "Due 2027-01-31, also […].",
+  );
+  expect(onlyConfirmedMoney("Baki RM120.00, lepas RM350.00", 12000)).toBe(
+    false,
+  );
+  expect(onlyConfirmedDates("Tarikh 31 Januari 2027", "31/1/2027")).toBe(true);
 });

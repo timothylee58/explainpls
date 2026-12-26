@@ -2,13 +2,14 @@ import { action, type ActionCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { ConvexError, v } from "convex/values";
 import {
+  amountCents,
   amountConfirmed,
   assertCloudReadingEnabled,
   dateConfirmed,
-  hasDate,
-  hasMoney,
   hideDates,
   hideMoney,
+  onlyConfirmedDates,
+  onlyConfirmedMoney,
 } from "./readingPolicy";
 import type { BudgetKind } from "./budgetPolicy";
 import { supportsAssemblyLanguage, validVoiceClip } from "./voicePolicy";
@@ -122,20 +123,21 @@ export const explain = action({
     const shownAmount = amount && amountConfirmed(amount, page) ? amount : "";
     const shownDeadline =
       deadline && dateConfirmed(deadline, page) ? deadline : "";
-    // Free text keeps an amount or date only when that field was confirmed, so
-    // an unchecked value can't slip back in, whatever wording Gemini used.
-    const hideAmount = !shownAmount;
-    const hideDeadline = !shownDeadline;
-    const hide = (s: string) => {
-      let out = s;
-      if (hideAmount) out = hideMoney(out);
-      if (hideDeadline) out = hideDates(out);
-      return out;
-    };
+    // Free text keeps only the confirmed amount and date. Every other amount or
+    // date goes, whatever wording Gemini used, and so does a bare number equal
+    // to an amount that was offered but not confirmed.
+    const keepCents = shownAmount ? amountCents(shownAmount) : null;
+    const withheldCents = shownAmount ? null : amountCents(offeredAmount);
+    const hide = (s: string) =>
+      hideDates(hideMoney(s, keepCents, withheldCents), shownDeadline);
     const text = [o.title, o.summary, o.action, o.warning].map(field);
     const shown = text.map(hide);
+    // An excerpt is the letter's own words, so it is dropped rather than edited
+    // when it holds an amount or date that isn't the confirmed one.
     const kept = evidence.filter(
-      (s) => !(hideAmount && hasMoney(s)) && !(hideDeadline && hasDate(s)),
+      (s) =>
+        onlyConfirmedMoney(s, keepCents) &&
+        onlyConfirmedDates(s, shownDeadline),
     );
     return {
       title: shown[0],
