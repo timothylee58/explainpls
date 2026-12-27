@@ -26,7 +26,14 @@ test("cloud actions stay disabled even with a configured key", async () => {
     await expect(
       ask._handler(ctx, {
         question: "How much?",
-        facts: "RM350.00",
+        facts: {
+          title: "Example",
+          summary: "",
+          amount: "RM350.00",
+          deadline: "",
+          action: "",
+          warning: "",
+        },
         lang: "en",
       }),
     ).rejects.toThrow("Cloud letter reading is disabled");

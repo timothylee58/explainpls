@@ -7,8 +7,17 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "allowSyntheticDefaultImports": true,
+    "allowImportingTsExtensions": true,
     "strict": true,
     "noEmit": true
   },
-  "include": ["vite.config.ts", "playwright.config.ts", "tests"]
+  "include": [
+    "vite.config.ts",
+    "playwright.config.ts",
+    "tests",
+    "convex/*.ts",
+    "src/copy.ts",
+    "src/lib/conversation.ts",
+    "src/lib/localAnswer.ts"
+  ]
 }

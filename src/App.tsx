@@ -74,6 +74,8 @@ export default function App() {
   const [scale, size] = useState(1);
   const [modal, show] = useState<Modal>(null);
   const [reading, open] = useState<Reading | null>(null);
+  const [session, setSession] = useState(0);
+  const clearChat = () => setSession((current) => current + 1);
   const [history, remember] = useState(loadHistory);
   const [failed, fail] = useState(false);
   const [photo, preview] = useState("");
@@ -145,6 +147,7 @@ export default function App() {
     }
   }
   function goHome() {
+    clearChat();
     open(null);
     picture("");
     preview("");
@@ -367,8 +370,16 @@ export default function App() {
             {reading ? (
               <>
                 <Result
-                  key={reading.id + lang}
-                  {...{ services, reading, original, saved, t, lang }}
+                  key={JSON.stringify([reading.id, lang, session])}
+                  {...{
+                    services,
+                    reading,
+                    original,
+                    saved,
+                    t,
+                    lang,
+                    clearChat,
+                  }}
                   save={() => {
                     if (saved)
                       updateHistory(history.filter((h) => h.id !== reading.id));
@@ -791,6 +802,12 @@ function Review({
   async function read(ai: boolean) {
     set(t("Reading…", "Membaca…", "正在阅读…", "閱讀緊…"));
     warn("");
+    const unclear = t(
+      "I couldn’t read that clearly. Try a closer, brighter photo or paste the text.",
+      "Saya tidak dapat membacanya. Cuba gambar lebih jelas atau tampal teks.",
+      "无法清楚读取。请重拍清晰的照片，或粘贴文字。",
+      "睇唔清楚，請影近啲、光啲，或者貼上文字。",
+    );
     try {
       if (ai && client) {
         const bytes = await (await fetch(photo)).arrayBuffer();
@@ -798,7 +815,10 @@ function Review({
           lang,
           photo: bytes,
         });
-        if (!facts) throw Error();
+        if (!facts) {
+          warn(unclear);
+          return;
+        }
         if (live.current)
           finish({ source: "ai", id: crypto.randomUUID(), lang, facts });
       } else {
@@ -807,12 +827,14 @@ function Review({
       }
     } catch {
       warn(
-        t(
-          "I couldn’t read that clearly. Try a closer, brighter photo or paste the text.",
-          "Saya tidak dapat membacanya. Cuba gambar lebih jelas atau tampal teks.",
-          "无法清楚读取。请重拍清晰的照片，或粘贴文字。",
-          "睇唔清楚，請影近啲、光啲，或者貼上文字。",
-        ),
+        ai
+          ? t(
+              "Gemini couldn’t complete the reading. Try reading on this device or come back later.",
+              "Gemini tidak dapat menyelesaikan bacaan. Cuba baca di peranti ini atau cuba lagi nanti.",
+              "Gemini 未能完成解读。请尝试在本机阅读，或稍后再试。",
+              "Gemini 暫時解讀唔到。請試吓喺本機閱讀，或者遲啲再試。",
+            )
+          : unclear,
       );
     } finally {
       set("");
@@ -864,18 +886,28 @@ function Review({
           )}
         </p>
         {services.ai && (
-          <button
-            disabled={!!busy}
-            className="btn secondary"
-            onClick={() => void read(true)}
-          >
-            {t(
-              "Send to Gemini for AI explanation",
-              "Hantar ke Gemini untuk penjelasan AI",
-              "发送给 Gemini 智能解读",
-              "傳畀 Gemini 智能解讀",
-            )}
-          </button>
+          <>
+            <p className="fine">
+              {t(
+                "Google may charge for AI reading. Only send a copy with personal and confidential details removed.",
+                "Google mungkin mengenakan caj untuk bacaan AI. Hantar salinan tanpa butiran peribadi dan sulit sahaja.",
+                "Google 可能会收取智能解读费用。请只发送已删除个人及机密信息的副本。",
+                "Google 可能會收取 AI 解讀費用。請只傳送已刪除個人同機密資料嘅副本。",
+              )}
+            </p>
+            <button
+              disabled={!!busy}
+              className="btn secondary"
+              onClick={() => void read(true)}
+            >
+              {t(
+                "Send to Gemini for AI explanation",
+                "Hantar ke Gemini untuk penjelasan AI",
+                "发送给 Gemini 智能解读",
+                "傳畀 Gemini 智能解讀",
+              )}
+            </button>
+          </>
         )}
         {error && (
           <p role="alert" className="error">

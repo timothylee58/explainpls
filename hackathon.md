@@ -4,7 +4,7 @@
 - **Event:** Build Break
 - **What it does:** Helps older Malaysians and their families read official letters, check amounts and dates, and ask follow-up questions.
 - **Live app:** not deployed
-- **Repo:** private
+- **Repo:** public
 - **Frontend:** Convex static hosting
 - **Convex deployment:** not deployed
 - **Components:** @convex-dev/static-hosting
@@ -13,7 +13,7 @@
 - **Auth:** none
 - **AI models:** assemblyai-stt-3-7, universal-2 (optional, live calls unverified); Gemini disabled pending independent evidence verification
 - **Started:** 2026-12-24T08:38:51Z
-- **Last updated:** 2026-12-25T13:57:17Z
+- **Last updated:** 2026-12-27T00:31:45Z
 
 ## Partner evidence
 
@@ -23,7 +23,7 @@
 
 ## Log
 
-### 2026-12-24 - working tree
+### 2026-12-24 - 89ddd99
 
 Built a guest reader for letter photos and pasted text, with four fictional samples, adjustable text and optional device history.
 Added English, Bahasa Melayu, Mandarin and beta Cantonese interfaces. Local text recognition reads English and Malay (`src/App.tsx`, `src/client.ts`, `src/copy.ts`).
@@ -55,3 +55,8 @@ Added 10 full-parser regression cases and two browser regressions. The stacked P
 Reproduced English and Malay hold instructions split across lines, which previously left a conflicting amount and deadline visible. Match hold wording within contiguous text blocks and map matching spans back to the untouched source lines; sentence punctuation and blank-line boundaries remain intact. Amount and date extraction rules are unchanged.
 
 Added ten parser regressions (including 3-line and CRLF wraps, unrelated sentences/blocks, and original evidence) and two Chromium paste-flow regressions. Lint, TypeScript, production build, 69 unit and 19 Playwright checks (15 browser flows, 4 mocked handler checks) passed. Wrapped photo OCR itself and the hosted provider path remain unverified. No paid provider calls, deployment or submission. For the later authorized hosted smoke test, upload a synthetic letter photo in a fresh signed-out browser and separately verify the intended Convex deployment's AssemblyAI capability and actual action metadata.
+
+### 2026-12-27 - combined main release candidate
+
+Reconciled the local conversational reader work with merged P0/P1. On-device follow-ups track the most recent amount or deadline, show the original evidence when available, and clear the conversation without retaining it in saved summaries. Preserved the independent parser, hard-disabled Gemini cloud actions, canonical voice format and global UTC usage limits. The dormant Gemini schema, admin-only model metadata preflight and bounded conversation context are covered with synthetic mocks; no live Gemini request was made.
+Verified a clean npm install, lint/typecheck, production build, 69 unit checks and 28 Playwright checks (including browser workflows and direct mocked handlers) against the reconciled source. The public repository is confirmed; the hosted URL, actual AssemblyAI EN/MS smoke and hackathon entry remain unverified.

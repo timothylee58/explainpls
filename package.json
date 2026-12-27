@@ -17,7 +17,8 @@
     "predev": "node scripts-ocr.mjs",
     "prebuild": "node scripts-ocr.mjs",
     "test": "playwright test",
-    "test:unit": "node --experimental-strip-types --test unit/*.test.mjs"
+    "test:unit": "node --experimental-strip-types --test unit/*.test.mjs",
+    "requirements": "node scripts-requirements.mjs"
   },
   "dependencies": {
     "@convex-dev/static-hosting": "^0.2.2",
@@ -34,7 +35,8 @@
     "react-dom": "^18.3.1",
     "tailwind-merge": "^2.3.0",
     "tailwindcss-animate": "^1.0.7",
-    "tesseract.js": "^7.0.0"
+    "tesseract.js": "^7.0.0",
+    "tesseract.js-core": "^7.0.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",

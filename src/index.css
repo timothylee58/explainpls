@@ -649,6 +649,7 @@ blockquote,
   display: grid;
   gap: 6px;
   margin-top: 1rem;
+  scroll-margin-block: 1rem;
 }
 .message b {
   justify-self: end;
@@ -658,6 +659,12 @@ blockquote,
 }
 .message p {
   margin: 0;
+}
+.chat-actions {
+  margin: 0.5rem 0;
+}
+.chat-actions .fine {
+  flex-basis: 100%;
 }
 .speak.record {
   color: #bc390e;
