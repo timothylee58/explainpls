@@ -3,17 +3,17 @@
 - **Project:** ExplainPls
 - **Event:** Build Break
 - **What it does:** Helps older Malaysians and their families read official letters, check amounts and dates, and ask follow-up questions.
-- **Live app:** https://usable-giraffe-265.convex.site (temporary, claim required for continuity)
+- **Live app:** https://avid-marlin-9.convex.site (project-owned production)
 - **Repo:** public
 - **Frontend:** Convex static hosting
-- **Convex deployment:** temporary cloud dev deployment; claim required
+- **Convex deployment:** project-owned Convex production
 - **Components:** @convex-dev/static-hosting
 - **Partner stack:** convex, assemblyai, hedra
 - **Convex features:** schema, tables, indexes, queries, internal mutations, actions
 - **Auth:** none
 - **AI models:** assemblyai-stt-3-7, universal-2 (optional, live calls unverified); Gemini disabled pending independent evidence verification
 - **Started:** 2026-12-24T08:38:51Z
-- **Last updated:** 2026-12-27T01:07:29Z
+- **Last updated:** 2026-12-27T10:47:16Z
 
 ## Partner evidence
 
@@ -65,3 +65,9 @@ Verified a clean npm install, lint/typecheck, production build, 69 unit checks a
 
 Deployed the reconciled source to an isolated Convex cloud development project and published 18 static assets, including all four local OCR assets. Verified the signed-out HTTPS app, fictional tax sample, contextual deadline follow-up, and a separate fictional uploaded notice through on-device OCR. The notice returned RM350.00 and 31 January 2027 with matching original source lines. All four hosted OCR assets matched the built files by SHA-256. The real Convex capability query reported paid services disabled; optional AssemblyAI is implemented but not yet live-verified.
 The URL is temporary until its owner claims the project; the Build Break entry has not been submitted. Hosted mobile/microphone behavior and the authorized English/Malay provider smoke remain to be confirmed.
+
+### 2026-12-27 - project-owned production deployment
+
+Published the safeguarded main release (`106e70d`) to an existing, previously empty ExplainPls Convex production deployment, replacing the temporary development URL for submission. The original temporary project was not claimed. Built from a fresh checkout without modifying existing local working files. Clean install, lint/typecheck, 69 unit tests and the production build passed. Published 18 static files; verified the public HTTPS index and all four OCR asset hashes against the built files. The actual production capability query returned `ai: false`, `mic: false`, `speech: false`, `video: false`.
+
+A fresh signed-out Chromium session at a 390px viewport passed the fictional tax sample with amount and source evidence, the Malay two-line payment hold (withholding both amount and deadline while preserving the original evidence lines), and on-device OCR of a separate fictional notice (RM350.00, 31 January 2027). No personal letters or paid provider requests were used. The optional live AssemblyAI English/Malay test remains a separate development-only gate. Build Break submission is not yet confirmed.
