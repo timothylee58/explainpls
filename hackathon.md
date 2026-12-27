@@ -3,17 +3,17 @@
 - **Project:** ExplainPls
 - **Event:** Build Break
 - **What it does:** Helps older Malaysians and their families read official letters, check amounts and dates, and ask follow-up questions.
-- **Live app:** not deployed
+- **Live app:** https://usable-giraffe-265.convex.site (temporary, claim required for continuity)
 - **Repo:** public
 - **Frontend:** Convex static hosting
-- **Convex deployment:** not deployed
+- **Convex deployment:** temporary cloud dev deployment; claim required
 - **Components:** @convex-dev/static-hosting
 - **Partner stack:** convex, assemblyai, hedra
 - **Convex features:** schema, tables, indexes, queries, internal mutations, actions
 - **Auth:** none
 - **AI models:** assemblyai-stt-3-7, universal-2 (optional, live calls unverified); Gemini disabled pending independent evidence verification
 - **Started:** 2026-12-24T08:38:51Z
-- **Last updated:** 2026-12-27T00:31:45Z
+- **Last updated:** 2026-12-27T01:07:29Z
 
 ## Partner evidence
 
@@ -60,3 +60,8 @@ Added ten parser regressions (including 3-line and CRLF wraps, unrelated sentenc
 
 Reconciled the local conversational reader work with merged P0/P1. On-device follow-ups track the most recent amount or deadline, show the original evidence when available, and clear the conversation without retaining it in saved summaries. Preserved the independent parser, hard-disabled Gemini cloud actions, canonical voice format and global UTC usage limits. The dormant Gemini schema, admin-only model metadata preflight and bounded conversation context are covered with synthetic mocks; no live Gemini request was made.
 Verified a clean npm install, lint/typecheck, production build, 69 unit checks and 28 Playwright checks (including browser workflows and direct mocked handlers) against the reconciled source. The public repository is confirmed; the hosted URL, actual AssemblyAI EN/MS smoke and hackathon entry remain unverified.
+
+### 2026-12-27 - temporary hosted demo
+
+Deployed the reconciled source to an isolated Convex cloud development project and published 18 static assets, including all four local OCR assets. Verified the signed-out HTTPS app, fictional tax sample, contextual deadline follow-up, and a separate fictional uploaded notice through on-device OCR. The notice returned RM350.00 and 31 January 2027 with matching original source lines. All four hosted OCR assets matched the built files by SHA-256. The real Convex capability query reported paid services disabled; optional AssemblyAI is implemented but not yet live-verified.
+The URL is temporary until its owner claims the project; the Build Break entry has not been submitted. Hosted mobile/microphone behavior and the authorized English/Malay provider smoke remain to be confirmed.

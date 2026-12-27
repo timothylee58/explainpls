@@ -8,8 +8,11 @@
  * @module
  */
 
+import type * as budgetPolicy from "../budgetPolicy.js";
 import type * as letters from "../letters.js";
 import type * as providers from "../providers.js";
+import type * as readingPolicy from "../readingPolicy.js";
+import type * as voicePolicy from "../voicePolicy.js";
 
 import type {
   ApiFromModules,
@@ -18,8 +21,11 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  budgetPolicy: typeof budgetPolicy;
   letters: typeof letters;
   providers: typeof providers;
+  readingPolicy: typeof readingPolicy;
+  voicePolicy: typeof voicePolicy;
 }>;
 
 /**
