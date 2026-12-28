@@ -3,21 +3,21 @@
 - **Project:** ExplainPls
 - **Event:** Build Break
 - **What it does:** Helps older Malaysians and their families read official letters, check amounts and dates, and ask follow-up questions.
-- **Live app:** https://avid-marlin-9.convex.site (project-owned production)
-- **Repo:** public
+- **Live app:** https://avid-marlin-9.convex.site
+- **Repo:** https://github.com/timothylee58/explainpls
 - **Frontend:** Convex static hosting
-- **Convex deployment:** project-owned Convex production
+- **Convex deployment:** https://avid-marlin-9.convex.cloud
 - **Components:** @convex-dev/static-hosting
 - **Partner stack:** convex, assemblyai, hedra
 - **Convex features:** schema, tables, indexes, queries, internal mutations, actions
 - **Auth:** none
-- **AI models:** assemblyai-stt-3-7, universal-2 (optional, live calls unverified); Gemini disabled pending independent evidence verification
+- **AI models:** gemini-3.8-flash (tested on a separate development build, disabled in production pending independent evidence verification), assemblyai-stt-3-7 and universal-2 (optional, live calls unverified)
 - **Started:** 2026-12-24T08:38:51Z
-- **Last updated:** 2026-12-27T10:47:16Z
+- **Last updated:** 2026-12-28T07:44:37Z
 
 ## Partner evidence
 
-- **Convex:** Backend reports available services and enforces UTC minute, hour and day quotas with an internal mutation. Static hosting is configured for the Vite frontend (`convex/letters.ts`, `convex/schema.ts`, `convex/convex.config.ts`, `package.json`).
+- **Convex:** Hosts the public app, reports enabled services and enforces UTC minute, hour and day quotas with an internal mutation. The Gemini photo test ran on a separate development deployment (`convex/letters.ts`, `convex/schema.ts`, `convex/convex.config.ts`, `convex/providers.ts`, `package.json`).
 - **AssemblyAI:** Optional recording transcription for voice questions, real provider calls not verified (`convex/providers.ts`, `src/Result.tsx`).
 - **Hedra:** Optional speech and avatar generation from summaries, currently off (`convex/providers.ts`, `src/Result.tsx`).
 
@@ -56,6 +56,12 @@ Reproduced English and Malay hold instructions split across lines, which previou
 
 Added ten parser regressions (including 3-line and CRLF wraps, unrelated sentences/blocks, and original evidence) and two Chromium paste-flow regressions. Lint, TypeScript, production build, 69 unit and 19 Playwright checks (15 browser flows, 4 mocked handler checks) passed. Wrapped photo OCR itself and the hosted provider path remain unverified. No paid provider calls, deployment or submission. For the later authorized hosted smoke test, upload a synthetic letter photo in a fresh signed-out browser and separately verify the intended Convex deployment's AssemblyAI capability and actual action metadata.
 
+### 2026-12-26 - separate development build
+
+Aina tracked follow-up questions about amounts and dates and showed matching lines on the device. Saved summaries excluded the chat (`src/Result.tsx`, `src/lib/localAnswer.ts`).
+Added a Gemini model access check, structured photo results and up to four filtered exchanges for follow-ups. The on-device reader remained available after provider errors (`convex/providers.ts`, `src/App.tsx`).
+All 17 local tests passed with simulated voice and Gemini responses (`tests/conversation.spec.ts`, `tests/providers.spec.ts`).
+
 ### 2026-12-27 - combined main release candidate
 
 Reconciled the local conversational reader work with merged P0/P1. On-device follow-ups track the most recent amount or deadline, show the original evidence when available, and clear the conversation without retaining it in saved summaries. Preserved the independent parser, hard-disabled Gemini cloud actions, canonical voice format and global UTC usage limits. The dormant Gemini schema, admin-only model metadata preflight and bounded conversation context are covered with synthetic mocks; no live Gemini request was made.
@@ -71,3 +77,9 @@ The URL is temporary until its owner claims the project; the Build Break entry h
 Published the safeguarded main release (`106e70d`) to an existing, previously empty ExplainPls Convex production deployment, replacing the temporary development URL for submission. The original temporary project was not claimed. Built from a fresh checkout without modifying existing local working files. Clean install, lint/typecheck, 69 unit tests and the production build passed. Published 18 static files; verified the public HTTPS index and all four OCR asset hashes against the built files. The actual production capability query returned `ai: false`, `mic: false`, `speech: false`, `video: false`.
 
 A fresh signed-out Chromium session at a 390px viewport passed the fictional tax sample with amount and source evidence, the Malay two-line payment hold (withholding both amount and deadline while preserving the original evidence lines), and on-device OCR of a separate fictional notice (RM350.00, 31 January 2027). No personal letters or paid provider requests were used. The optional live AssemblyAI English/Malay test remains a separate development-only gate. Build Break submission is not yet confirmed.
+
+### 2026-12-28 - development Gemini test and public demo check
+
+Tested one fictional Malay tax notice through a separate development build and its Convex Gemini action. Aina identified RM247.60 and 18 Februari 2027, distinguished the issue date and flagged the fictional notice (`src/App.tsx`, `convex/providers.ts`).
+On the separate public release, the on-device reader found the same amount and deadline. A signed-out LHDN sample follow-up showed the original Malay line (`src/client.ts`, `src/Result.tsx`).
+Gemini, AssemblyAI and Hedra were disabled on the public demo. The public release keeps cloud reading disabled pending independent source checks (`convex/readingPolicy.ts`).
