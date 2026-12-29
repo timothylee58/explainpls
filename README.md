@@ -26,7 +26,7 @@ Use the Convex dashboard or local Convex CLI to configure **server** variables. 
 
 ### Server settings
 
-Gemini photo reading and follow-ups remain hard-disabled. The admin-only metadata preflight is retained for future development; it does not establish model quality, billing, or safe extraction. Do not configure Gemini for the release demo.
+Gemini photo reading and follow-ups run only when `GEMINI_API_KEY` is set, with amounts and dates checked against the phone's own reading (see the table below); `CLOUD_READING=off` turns both off. The admin-only metadata preflight checks the model without sending a prompt; it does not establish model quality, billing, or safe extraction. The public release demo leaves Gemini unconfigured.
 
 | Function | Server configuration |
 | --- | --- |

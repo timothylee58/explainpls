@@ -19,6 +19,7 @@ const gemini = (facts) => ({
   }),
 });
 const letter = {
+  unreadable: false,
   title: "Income tax balance",
   summary: "LHDN says RM350.00 is due by 31 Januari 2027.",
   amount: "RM350.00",
@@ -73,7 +74,18 @@ test(
         explain._handler(ctx, { photo, lang: "en", local: "" }),
       ).rejects.toThrow("Cloud letter reading is disabled");
       await expect(
-        ask._handler(ctx, { question: "How much?", facts: "x", lang: "en" }),
+        ask._handler(ctx, {
+          question: "How much?",
+          facts: {
+            title: "Example",
+            summary: "",
+            amount: "RM350.00",
+            deadline: "",
+            action: "",
+            warning: "",
+          },
+          lang: "en",
+        }),
       ).rejects.toThrow("Cloud letter reading is disabled");
       expect(calls).toBe(0);
     },
@@ -168,13 +180,61 @@ test(
       const answer = await ask._handler(ctx, {
         question: "How much?",
         facts: {
-          title: "Example",
-          summary: "",
+          title: "Income tax balance",
+          summary: "RM350.00 due 31 Januari 2027",
           amount: "RM350.00",
-          deadline: "",
+          deadline: "31 Januari 2027",
           action: "",
           warning: "",
         },
+        history: [{ question: "What is this?", answer: "A tax notice." }],
+        lang: "en",
+      });
+      expect(answer).toBe("The letter asks for RM350.00.");
+      expect(sent).toHaveLength(1);
+      expect(JSON.stringify(sent[0])).toContain("RM350.00 due 31 Januari 2027");
+      expect(budgets).toEqual([{ kind: "read" }]);
+    },
+  ),
+);
+
+test(
+  "a past payment can't confirm the amount, and other values stay hidden",
+  withEnv(
+    { GEMINI_API_KEY: "fake-test-key-never-sent", CLOUD_READING: undefined },
+    async () => {
+      const ctx = { runMutation: async () => true };
+      const ocr =
+        "Bayaran lepas: RM350.00\nBaki cukai yang perlu dibayar: RM 120.00\nTarikh akhir bayaran: 31 Januari 2027";
+      globalThis.fetch = async () =>
+        gemini({
+          ...letter,
+          summary:
+            "Pay RM120.00 by 31 Januari 2027. Last time you paid RM350.00 on 2026-06-30.",
+          amount: "RM120.00",
+          evidence: [
+            "Baki cukai yang perlu dibayar: RM120.00",
+            "Tarikh akhir bayaran: 31 Januari 2027",
+            "Bayaran lepas: RM350.00 pada 30/06/2026",
+          ],
+        });
+      const r = await explain._handler(ctx, { photo, lang: "en", local: ocr });
+      expect(r.amount).toBe("RM120.00");
+      expect(r.deadline).toBe("31 Januari 2027");
+      expect(r.summary).toContain("RM120.00");
+      expect(r.summary).toContain("31 Januari 2027");
+      expect(r.summary).not.toContain("350");
+      expect(r.summary).not.toContain("2026");
+      expect(r.evidence).toHaveLength(2);
+      expect(r.unconfirmed).toBe(true);
+
+      globalThis.fetch = async () =>
+        gemini({
+          ...letter,
+          evidence: ["Bayaran lepas: RM350.00", ...letter.evidence],
+        });
+      const past = await explain._handler(ctx, {
+        photo,
         lang: "en",
         local: ocr,
       });
