@@ -1,6 +1,14 @@
 import { test, expect } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
+  await page.route("**/api/query", (route) =>
+    route.fulfill({
+      json: {
+        status: "success",
+        value: { ai: false, mic: false, speech: false, video: false },
+      },
+    }),
+  );
   await page.goto("/");
 });
 test("sample, evidence, follow-up and guest history", async ({ page }) => {

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { localFacts, localAnswer, words } from "../src/copy.ts";
+import { localFacts, words } from "../src/copy.ts";
+import { localAnswer as contextualAnswer } from "../src/lib/localAnswer.ts";
+const localAnswer = (...args) => contextualAnswer(...args).answer;
 import {
   assertCloudReadingEnabled,
   cloudReadingEnabled,

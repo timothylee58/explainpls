@@ -6,15 +6,27 @@ A guest-first Malaysian letter reader built with React, Vite, Tailwind, shadcn/u
 
 Use Node 22 or newer and run `npm ci`. Run `npm run dev` for the frontend. The predev and prebuild scripts copy the local English and Malay Tesseract data, WASM and worker into an ignored folder. No OCR CDN or API key is required.
 
+[requirements.txt](./requirements.txt) lists every locked npm dependency, including development tools and optional platform packages. Run `npm run requirements` after changing the lockfile to refresh it. This project has no Python dependencies.
+
 For the backend, start `npm run backend` in another terminal. For a fresh local project, select the local option without an account if prompted. Restart Vite after the CLI creates its local settings. Use localhost or HTTPS for camera and microphone access.
 
 Choose a fictional sample, paste text or select one image up to 12 MB. The on-device reader looks for explicitly labelled amounts and validated dates in Malay and English. It refuses malformed, conflicting or ambiguous values, and withholds payment fields when it detects refund, paid/settled or payment-hold wording. It prioritises decisive original lines in the evidence. It can miss conditions or misread text, and a value separated from its label onto another line is not supported. Compare the highlighted excerpts against the page; this is not a payment instruction. The four interface languages are English, Bahasa Melayu, Mandarin and Cantonese (beta).
 
 Only Save to history persists a summary in this browser. Photos, original text, source excerpts and questions are excluded. Anyone using the browser can view saved summaries. Delete an entry using the bin in History. Reloading discards the active session.
 
+## Try a conversation
+
+Open the LHDN sample and choose **When is it due?** Then ask **What if I miss it?** Aina repeats the date and explains that she cannot confirm what happens next. Choose **How much is it?** and then **Where does it say that?** to see the matching line. On-device replies use simple rules and the most recent topic. Voice input puts a transcript in the text box for review before sending.
+
+**Clear chat** removes the conversation and draft from this session. Changing language, reopening a saved reading or switching letters also starts a fresh chat. Clearing the chat cannot recall a request that has already been sent.
+
 ## Optional services
 
 Use the Convex dashboard or local Convex CLI to configure **server** variables. Never put provider keys in a Vite variable, source control or a chat. Refresh the page after configuring services.
+
+### Server settings
+
+Gemini photo reading and follow-ups remain hard-disabled. The admin-only metadata preflight is retained for future development; it does not establish model quality, billing, or safe extraction. Do not configure Gemini for the release demo.
 
 | Function | Server configuration |
 | --- | --- |
@@ -43,7 +55,7 @@ At the transcription cap, at most 12.5 minutes of submitted recording audio per 
 - Run `npm run test:unit` for dependency-free synthetic parser and cloud guardrail regression cases (Node 22.18+ or 24).
 - Run `npm run lint` for app, test and Convex type checks plus ESLint.
 - Run `npm run build` for the production bundle.
-- Run `npx playwright install chromium` if Chromium is missing, then `npm test`. Tests include generated synthetic letter images, simulated camera and speech input, browser audio format conversion, mocked AssemblyAI requests and quota refusals, language switching, enlarged text and optional history. They do not require paid providers or establish live provider availability.
+- Run `npx playwright install chromium` if Chromium is missing, then `npm test`. Tests use an isolated Vite server on port 5174. Tests include generated synthetic letter images, simulated camera and speech input, browser audio format conversion, mocked AssemblyAI requests and quota refusals, language switching, enlarged text and optional history. They do not require paid providers or establish live provider availability.
 
 ### Live AssemblyAI smoke test (requires configured access)
 

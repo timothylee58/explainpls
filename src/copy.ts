@@ -426,24 +426,3 @@ export function quickQuestions(t: Say) {
     t("How much is it?", "Berapakah jumlahnya?", "多少钱？", "幾多錢？"),
   ];
 }
-export function localAnswer(question: string, f: Facts, t: Say) {
-  const q = question.toLowerCase();
-  if (/scam|tipu|palsu|safe|real|penipuan|骗|騙/.test(q))
-    return (f.warning + " " + safety(t)).trim();
-  if (/late|after|lewat|罚|罰|逾期|遲|instal|ansuran|分期/.test(q))
-    return unknown(t) + ". " + safety(t);
-  if (/when|time|deadline|bila|tarikh|什么时候|幾時|日期|到期/.test(q))
-    return f.deadline || unknown(t);
-  if (/amount|much|berapa|jumlah|金額|几|多少|幾多|钱|錢/.test(q))
-    return f.amount || unknown(t);
-  if (/due|date/.test(q)) return f.deadline || unknown(t);
-  if (/why|about|what is|kenapa|maksud|关于|咩事/.test(q)) return f.summary;
-  if (/next|do |how|pay|buat|bayar|apa|bagaimana|macam mana|要|做|办/.test(q))
-    return f.action;
-  return t(
-    "I can check the amount, date or next step. Try a question above.",
-    "Saya boleh semak jumlah, tarikh atau langkah seterusnya. Cuba soalan di atas.",
-    "我能帮您查看金额、日期或下一步。请试试上面的问题。",
-    "我可以幫你查金額、日期或下一步。試吓上面嘅問題。",
-  );
-}

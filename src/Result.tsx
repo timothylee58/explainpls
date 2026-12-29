@@ -11,10 +11,10 @@ import {
   CalendarDays,
   Wallet,
   ChevronDown,
+  Eraser,
 } from "lucide-react";
 import {
   languages,
-  localAnswer,
   quickQuestions,
   safety,
   unknown,
@@ -28,6 +28,10 @@ import {
   maxVoiceSeconds,
   supportsAssemblyLanguage,
 } from "../convex/voicePolicy";
+import { followUp, questionLimit, type Turn } from "./lib/conversation";
+import { localAnswer } from "./lib/localAnswer";
+
+type Message = Turn & ReturnType<typeof localAnswer> & { fallback: boolean };
 
 type Props = {
   reading: Reading;
@@ -37,6 +41,7 @@ type Props = {
   services: Services;
   saved: boolean;
   save: () => void;
+  clearChat: () => void;
 };
 type Recognition = {
   lang: string;
@@ -218,11 +223,16 @@ export function Result({
   lang,
   saved,
   save,
+  clearChat,
 }: Props) {
   const f = r.facts;
   const [q, question] = useState(""),
-    [thread, chat] = useState<{ q: string; a: string }[]>([]),
-    [pending, wait] = useState(false);
+    [thread, chat] = useState<Message[]>([]),
+    [pending, wait] = useState("");
+  const newest = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    newest.current?.scrollIntoView({ block: "nearest" });
+  }, [thread, pending]);
   const [media, play] = useState<{
     busy?: boolean;
     url?: string;
@@ -230,31 +240,41 @@ export function Result({
     error?: boolean;
   }>({});
   const online = r.source === "ai" && services.ai;
+  const last = thread[thread.length - 1];
+  const where = t(
+    "Where does it say that?",
+    "Di mana tertulisnya?",
+    "哪里写了？",
+    "邊度寫㗎？",
+  );
   async function send(value: string) {
-    const ask = value.trim();
+    const ask = value.trim().slice(0, questionLimit);
     if (!ask || pending) return;
-    wait(true);
+    wait(ask);
     question("");
-    let a = localAnswer(ask, f, t);
+    const local = localAnswer(
+      ask,
+      r.source === "ai" ? { ...f, evidence: [] } : f,
+      t,
+      last?.topic,
+    );
+    const message: Message = { ...local, question: ask, fallback: false };
     if (online) {
       try {
-        a = await client!.action(api.providers.ask, {
-          facts: JSON.stringify(f),
+        message.answer = await client!.action(api.providers.ask, {
+          ...followUp(
+            f,
+            ask,
+            thread.filter((turn) => !turn.fallback),
+          ),
           lang,
-          question: ask,
         });
       } catch {
-        a =
-          t(
-            "AI unavailable. ",
-            "AI tidak tersedia. ",
-            "智能服务不可用。",
-            "智能服務暫停。",
-          ) + a;
+        message.fallback = true;
       }
     }
-    chat((prev) => [...prev, { a, q: ask }]);
-    wait(false);
+    chat((prev) => [...prev, message]);
+    wait("");
   }
   async function narrate(text: string, video = false) {
     play({ busy: true });
@@ -453,29 +473,63 @@ export function Result({
             )}
           </>
         )}
-        <p>
-          {t(
-            "What would you like to know?",
-            "Apa yang anda ingin tahu?",
-            "您想了解什么？",
-            "你想知啲咩？",
-          )}
-        </p>
+        {online ? (
+          <p className="fine">
+            {t(
+              "When you ask, Gemini receives your question, the summary and up to four recent questions and answers.",
+              "Apabila anda bertanya, Gemini menerima soalan, ringkasan dan sehingga empat soal jawab terkini.",
+              "提问时，Gemini 会收到您的问题、摘要和最近最多四轮问答。",
+              "提問時，Gemini 會收到你嘅問題、摘要同最近最多四輪問答。",
+            )}
+          </p>
+        ) : (
+          <p>
+            {t(
+              "What would you like to know?",
+              "Apa yang anda ingin tahu?",
+              "您想了解什么？",
+              "你想知啲咩？",
+            )}
+          </p>
+        )}
         {quickQuestions(t).map((s) => (
           <button
             className="choice"
             key={s}
-            disabled={pending}
+            disabled={!!pending}
             onClick={() => void send(s)}
           >
             {s}
           </button>
         ))}
-        <div aria-live="polite">
-          {thread.map(({ a, q }, i) => (
-            <div key={i} className="message">
+        <div
+          role="log"
+          aria-label={t(
+            "Chat with Aina",
+            "Sembang dengan Aina",
+            "与 Aina 的对话",
+            "同 Aina 嘅對話",
+          )}
+        >
+          {thread.map(({ answer: a, question: q, fallback, excerpt }, i) => (
+            <div
+              key={i}
+              ref={!pending && i === thread.length - 1 ? newest : null}
+              className="message"
+            >
               <b>{q}</b>
+              {fallback && (
+                <span className="fine">
+                  {t(
+                    "Gemini is unavailable. This answer comes from your device.",
+                    "Gemini tidak tersedia. Jawapan ini daripada peranti anda.",
+                    "Gemini 暂时不可用。以下是本机回答。",
+                    "Gemini 暫時用唔到。以下係本機回答。",
+                  )}
+                </span>
+              )}
               <p>{a}</p>
+              {excerpt && <blockquote>{excerpt}</blockquote>}
               {services.speech && (
                 <button
                   className="link"
@@ -488,16 +542,43 @@ export function Result({
               )}
             </div>
           ))}
-          {pending && "…"}
+          {pending && (
+            <div className="message" ref={newest}>
+              <b>{pending}</b>
+              <p>
+                {t(
+                  "Aina is reading…",
+                  "Aina sedang membaca…",
+                  "Aina 正在阅读…",
+                  "Aina 睇緊…",
+                )}
+              </p>
+            </div>
+          )}
         </div>
-        <Voice
-          {...{
-            lang,
-            t,
-            mic: services.mic && supportsAssemblyLanguage(lang),
-            receive: question,
-          }}
-        />
+        {!online &&
+          !pending &&
+          (last?.topic === "amount" || last?.topic === "deadline") &&
+          f[last.topic] &&
+          last.answer === f[last.topic] && (
+            <button className="choice" onClick={() => void send(where)}>
+              {where}
+            </button>
+          )}
+        <div className="row chat-actions">
+          <Voice
+            lang={lang}
+            t={t}
+            mic={services.mic && supportsAssemblyLanguage(lang)}
+            receive={(text) => question(text.slice(0, questionLimit))}
+          />
+          {(last || pending) && (
+            <button type="button" className="link" onClick={clearChat}>
+              <Eraser />
+              {t("Clear chat", "Padam sembang", "清空对话", "清除對話")}
+            </button>
+          )}
+        </div>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -511,33 +592,22 @@ export function Result({
               "您的问题",
               "你嘅問題",
             )}
-            placeholder={t(
-              "Type a question",
-              "Taip soalan",
-              "输入问题",
-              "輸入問題",
-            )}
+            placeholder={
+              last
+                ? t("Ask a follow-up", "Tanya lagi", "继续提问", "繼續問")
+                : t("Type a question", "Taip soalan", "输入问题", "輸入問題")
+            }
             value={q}
-            maxLength={400}
+            maxLength={questionLimit}
             onChange={(e) => question(e.target.value)}
           />
           <button
-            disabled={!q.trim() || pending}
+            disabled={!q.trim() || !!pending}
             aria-label={t("Send", "Hantar", "发送", "傳送")}
           >
             <Send />
           </button>
         </form>
-        {online && (
-          <p className="fine">
-            {t(
-              "Your question and summary go to Gemini.",
-              "Soalan dan ringkasan dihantar ke Gemini.",
-              "问题和摘要会发送给 Gemini。",
-              "問題同摘要會傳畀 Gemini。",
-            )}
-          </p>
-        )}
       </aside>
     </div>
   );

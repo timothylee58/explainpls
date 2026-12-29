@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "src/index.css"
+        ],
+        "createdAt": "2026-12-26T07:21:59.005Z",
+        "reason": "Codex review: The existing blockquote and .letter rule distinguishes quoted letter text from Aina’s explanation in src/Result.tsx. The border marks source material."
+      }
+    ]
+  }
+}
