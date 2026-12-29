@@ -233,16 +233,16 @@ test("payment-hold evidence overrides a quoted payment amount", async ({
   );
 });
 
-test("Cantonese privacy disclosure matches the disabled cloud reader", async ({
+test("Cantonese privacy disclosure names Gemini and the on-device check", async ({
   page,
 }) => {
   await page.locator(".language").click();
   await page.locator(".popup .choice").nth(3).click();
   await page.getByRole("button", { name: "私隱", exact: true }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("網上相片閱讀功能暫停");
+  await expect(dialog).toContainText("Google Gemini");
+  await expect(dialog).toContainText("只有本機都讀到嘅金額同日期先會顯示");
   await expect(dialog).toContainText("AssemblyAI");
-  await expect(dialog).not.toContainText("Gemini");
 });
 
 test("no-break currency is displayed in full; a curly plural hold withholds it", async ({

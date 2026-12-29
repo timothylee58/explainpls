@@ -18,7 +18,7 @@ const { _handler: preflight } = checkGemini as unknown as {
 const { _handler: readPhoto } = explain as unknown as {
   _handler: (
     ctx: { runMutation: () => Promise<boolean> },
-    args: { lang: "en"; photo: ArrayBuffer },
+    args: { lang: "en"; photo: ArrayBuffer; local: string },
   ) => Promise<Facts | null>;
 };
 
@@ -63,7 +63,7 @@ test("Gemini preflight uses only model metadata and never exposes credentials", 
   }
 });
 
-test("configured Gemini cannot read a letter or answer with history before independent verification", async () => {
+test("CLOUD_READING=off stops configured Gemini reading a letter or answering with history", async () => {
   const originalFetch = globalThis.fetch;
   const originalEnv = process.env;
   let calls = 0;
@@ -73,7 +73,11 @@ test("configured Gemini cannot read a letter or answer with history before indep
       return true;
     },
   };
-  process.env = { ...originalEnv, GEMINI_API_KEY: "local-test-only" };
+  process.env = {
+    ...originalEnv,
+    GEMINI_API_KEY: "local-test-only",
+    CLOUD_READING: "off",
+  };
   globalThis.fetch = async () => {
     calls++;
     throw Error("Unexpected provider call");
@@ -83,6 +87,7 @@ test("configured Gemini cannot read a letter or answer with history before indep
       readPhoto(ctx, {
         lang: "en",
         photo: new Uint8Array([255, 216, 255, 217]).buffer,
+        local: "",
       }),
     ).rejects.toThrow("Cloud letter reading is disabled");
     const facts = {
